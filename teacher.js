@@ -70,12 +70,15 @@ function openRooms() {
 
 function openNewModal() {
   $('#newTitle').value = '';
-  pickMode('treasure');
+  pickMode('treasure'); pickTm('solo');
   $('#newModal').classList.remove('hidden');
   setTimeout(() => $('#newTitle').focus(), 50);
 }
 function closeNewModal() { $('#newModal').classList.add('hidden'); }
-function pickMode(m) { $('#newMode').value = m; $$('.mode-opt').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); }
+const TM_HELP = { solo: '화면에 보이는 사람 누구에게나 과녁이 떠요. 조끼가 없어도 돼요.', duel: '두 사람이 겨뤄요. 보이는 사람에게 과녁이 떠요.', team: '상대 팀 조끼 색을 알아본 사람에게만 과녁이 떠요. 색이 뚜렷한 조끼가 필요해요.' };
+function pickMode(m) { $('#newMode').value = m; $$('.mode-opt').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); $('#tagModeBox').classList.toggle('hidden', m !== 'tag'); }
+function pickTm(t) { $('#newTagMode').value = t; $$('.tm-opt').forEach(b => b.classList.toggle('on', b.dataset.tm === t)); $('#tmHelp').textContent = TM_HELP[t]; }
+$$('.tm-opt').forEach(b => b.onclick = () => pickTm(b.dataset.tm));
 $$('.mode-opt').forEach(b => b.onclick = () => pickMode(b.dataset.mode));
 $('#btnNewCancel').onclick = closeNewModal;
 $('#newModal').addEventListener('click', e => { if (e.target.id === 'newModal') closeNewModal(); });
@@ -102,7 +105,7 @@ async function createRoom() {
   for (let i = 0; i < 20; i++) { const t = roomCode(); if (!(await withTimeout(db.get('rooms/' + t + '/owner'), 8000))) { c = t; break; } }
   if (!c) { toast('방 번호를 만들지 못했어요. 다시 눌러 주세요.'); return; }
   const now = Date.now();
-  await withTimeout(db.set('rooms/' + c, { owner: me.uid, title, mode, status: 'lobby', createdAt: now, settings: defaultSettings() }), 8000);
+  await withTimeout(db.set('rooms/' + c, { owner: me.uid, title, mode, status: 'lobby', createdAt: now, settings: Object.assign(defaultSettings(), mode === 'tag' ? { tagMode: $('#newTagMode').value } : {}) }), 8000);
   await withTimeout(db.set('userRooms/' + me.uid + '/' + c, { title, mode, createdAt: now }), 8000);
   closeNewModal();
   openRoom(c);
@@ -293,7 +296,7 @@ const SETTINGS_UI = {
     { k: 'wrongWait', label: '틀리면 기다리는 시간(초)', type: 'number', min: 0, max: 60 }
   ],
   tag: [
-    { k: 'tagMode', label: '대결 방식', type: 'select', opts: [['team', '팀전 (조끼 색으로 구분)'], ['duel', '1대1'], ['solo', '개인전 (여러 명)']] },
+    { k: 'tagMode', label: '대결 방식', type: 'select', opts: [['solo', '개인전 (조끼 없이, 여러 명)'], ['duel', '1대1 (조끼 없이)'], ['team', '팀전 (조끼 색으로 구분)']] },
     { k: 'teamA', label: '팀 A 조끼 색', type: 'select', opts: Object.entries(VEST_COLORS).map(([k, v]) => [k, v.name]) },
     { k: 'teamB', label: '팀 B 조끼 색', type: 'select', opts: Object.entries(VEST_COLORS).map(([k, v]) => [k, v.name]) },
     { k: 'kok', label: '콕 수 (한 번 누르면 1콕)', type: 'select', opts: [[5, '5콕'], [10, '10콕'], [20, '20콕'], [30, '30콕'], [0, '무제한']] },

@@ -40,6 +40,7 @@
   .mode-opt .tgt { width: 70px; height: 70px; }
   .mode-opt .muted { font-size: 13px; padding: 0 8px; }
   .mode-opt.on { box-shadow: 0 0 0 4px var(--orange); }
+  .tm-opt.on { background: var(--orange); }
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
   .tab.active { background: var(--yellow); }
   .tab { background: var(--white); }
@@ -107,6 +108,16 @@
       <div class="mode-pick">
         <button type="button" class="mode-opt on" data-mode="treasure"><span class="mcover treasure"><img src="assets/chest-open.png" alt=""></span><b>보물찾기</b><span class="muted">교실 곳곳 QR을 찾아 문제 풀기</span></button>
         <button type="button" class="mode-opt" data-mode="tag"><span class="mcover tag"><span class="tgt"></span></span><b>콕 대결</b><span class="muted">화면 속 과녁을 콕! 정확도 점수</span></button>
+      </div>
+      <div id="tagModeBox" class="hidden">
+        <div class="field" style="margin-bottom:6px">대결 방식</div>
+        <input type="hidden" id="newTagMode" value="solo">
+        <div class="row">
+          <button type="button" class="btn small tm-opt on" data-tm="solo">개인전 · 조끼 없이</button>
+          <button type="button" class="btn small tm-opt" data-tm="duel">1대1 · 조끼 없이</button>
+          <button type="button" class="btn small tm-opt" data-tm="team">팀전 · 조끼 색으로</button>
+        </div>
+        <p class="muted" id="tmHelp" style="font-size:13px; margin:6px 0 0"></p>
       </div>
       <div class="row" style="justify-content:flex-end">
         <button class="btn" id="btnNewCancel">닫기</button>
