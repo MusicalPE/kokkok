@@ -1,0 +1,34 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.provider != 'anonymous' && (!data.exists() ? newData.child('owner').val() === auth.uid : data.child('owner').val() === auth.uid)",
+        ".validate": "$code.matches(/^[0-9]{4}$/)",
+        "players": {
+          "$num": {
+            ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid)) || root.child('rooms').child($code).child('owner').val() === auth.uid)",
+            ".validate": "$num.matches(/^[0-9]{1,2}$/)"
+          }
+        },
+        "stats": {
+          "$n": {
+            ".write": "auth != null && data.parent().parent().child('owner').exists()"
+          }
+        }
+      }
+    },
+    "userRooms": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "sets": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}

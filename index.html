@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFD43B">
+<title>콕콕!</title>
+<link rel="icon" href="assets/icon-64.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { height: 100%; }
+  body { overscroll-behavior: none; }
+  .screen { min-height: 100%; max-width: 560px; margin: 0 auto; padding: 28px 20px 28px; display: flex; flex-direction: column; gap: 18px; }
+  .logo { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .logo img.word { width: 220px; max-width: 70%; }
+  .slogan { background: var(--ink); color: var(--white); font-family: var(--display); font-size: 16px; padding: 7px 16px; border-radius: 999px; }
+  .num-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+  .num { height: 52px; border: var(--line); border-radius: 14px; box-shadow: var(--shadow-sm); background: var(--yellow); font-family: var(--display); font-size: 22px; cursor: pointer; }
+  .num.on { background: var(--blue); }
+  .num:disabled { background: #E3E5E8; color: #6B7280; box-shadow: none; cursor: not-allowed; text-decoration: line-through; }
+  .team-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .team-btn { border: var(--line); border-radius: 16px; box-shadow: var(--shadow-sm); padding: 14px 8px; font-family: var(--display); font-size: 19px; cursor: pointer; }
+  .team-btn.on { outline: 4px solid var(--ink); outline-offset: 3px; }
+
+  /* 게임 화면 */
+  #sPlay { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--yellow); }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; border-bottom: var(--line); }
+  .score-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--white); border: var(--line); border-radius: 999px; box-shadow: var(--shadow-sm); padding: 3px 14px; font-family: var(--display); font-size: 20px; }
+  .coin { width: 20px; height: 20px; border-radius: 50%; background: var(--orange); border: 2.5px solid var(--ink); }
+  .cam { position: relative; flex: 1; overflow: hidden; background: #2B3036; touch-action: manipulation; }
+  .cam video, .cam canvas.overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cam canvas.overlay { pointer-events: none; }
+  .hint-top { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(21,24,28,.88); color: #fff; font-family: var(--display); font-size: 15px; padding: 6px 14px; border-radius: 999px; white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis; z-index: 3; }
+  .guide-ring { position: absolute; left: 50%; top: 46%; width: min(62vw, 300px); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 10px solid var(--yellow); box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink); pointer-events: none; z-index: 2; animation: pulse 1.1s ease-in-out infinite alternate; }
+  @keyframes pulse { from { transform: translate(-50%, -50%) scale(1.05); } to { transform: translate(-50%, -50%) scale(1); } }
+  .found-chip { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 4; white-space: nowrap; }
+  .warn-chip { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 4; background: var(--orange); border: var(--line); box-shadow: var(--shadow-sm); border-radius: 999px; padding: 4px 14px; font-family: var(--display); font-size: 16px; white-space: nowrap; }
+  .pop { position: absolute; z-index: 5; transform: translate(-50%, -50%); background: var(--green); border: var(--line); box-shadow: var(--shadow-sm); border-radius: 999px; padding: 2px 14px; font-family: var(--display); font-size: 24px; pointer-events: none; animation: popup 1.1s ease-out forwards; }
+  .pop.miss { background: var(--white); font-size: 18px; }
+  @keyframes popup { from { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(-50%, -110%) scale(1); } }
+  .bottom { padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); border-top: var(--line); display: flex; align-items: center; gap: 12px; }
+  .gems { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; flex: 1; }
+  .gem-slot { aspect-ratio: 1; background: var(--white); border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: 0 2px 0 var(--ink); display: flex; align-items: center; justify-content: center; }
+  .gem-slot.empty { background: rgba(255,255,255,.45); border: 2.5px dashed rgba(21,24,28,.45); box-shadow: none; }
+  .gem-slot img { width: 78%; height: 78%; }
+  .kok-bar { display: flex; gap: 3px; flex-wrap: wrap; }
+  .kok-bar i { width: 12px; height: 22px; border: 2px solid var(--ink); border-radius: 4px; background: var(--yellow); display: block; }
+  .kok-bar i.used { background: #E3E5E8; border-style: dashed; border-color: #8A9099; }
+  .center-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px; color: #fff; z-index: 6; background: rgba(21,24,28,.7); font-weight: 700; }
+
+  /* 문제 */
+  #sQuiz { position: fixed; inset: 0; background: var(--yellow); z-index: 20; overflow-y: auto; }
+  #sQuiz .inner { max-width: 520px; margin: 0 auto; min-height: 100%; padding: calc(16px + env(safe-area-inset-top)) 18px 22px; display: flex; flex-direction: column; gap: 12px; }
+  .chest-stage { height: 190px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .chest { position: relative; width: 190px; height: 177px; }
+  .chest img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .ch-c { animation: chc 1.4s steps(1) forwards; } .ch-h { opacity: 0; animation: chh 1.4s steps(1) forwards; } .ch-o { animation: cho 1.4s steps(1) forwards; }
+  @keyframes chc { 0% { opacity: 1; } 40% { opacity: 0; } 100% { opacity: 0; } }
+  @keyframes chh { 0% { opacity: 0; } 40% { opacity: 1; } 75% { opacity: 0; } 100% { opacity: 0; } }
+  @keyframes cho { 0% { opacity: 0; } 75% { opacity: 1; } 100% { opacity: 1; } }
+  .ch-c { opacity: 0; }
+  .fx { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; transform: translate(-50%, -50%); }
+  .fx-pop { animation: fxpop .5s ease-out; } @keyframes fxpop { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } }
+  .fx-wob { animation: fxwob .6s ease-in-out 2; } @keyframes fxwob { 0%, 100% { transform: translate(-50%, -50%) rotate(0); } 25% { transform: translate(-50%, -50%) rotate(-6deg); } 75% { transform: translate(-50%, -50%) rotate(6deg); } }
+  .stamp { position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%); white-space: nowrap; border: var(--line); border-radius: 999px; box-shadow: var(--shadow); padding: 4px 18px; font-family: var(--display); font-size: 20px; z-index: 3; }
+  .qcard { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .qtext { font-size: 19px; font-weight: 900; line-height: 1.45; word-break: keep-all; }
+  .answers { display: flex; flex-direction: column; gap: 11px; }
+  .ans { width: 100%; min-height: 58px; padding: 10px 14px; border: var(--line); border-radius: 18px; box-shadow: var(--shadow); background: var(--white); display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 900; text-align: left; cursor: pointer; }
+  .ans .n { width: 36px; height: 36px; border-radius: 12px; background: var(--yellow); border: 2.5px solid var(--ink); font-family: var(--display); font-size: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .ans.right { background: var(--green); } .ans.wrong { background: var(--orange); } .ans.dim { opacity: .55; }
+  .ox { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .ox .ans { justify-content: center; font-family: var(--display); font-size: 42px; min-height: 96px; }
+</style>
+</head>
+<body>
+
+<!-- 방 번호 -->
+<section id="sJoin" class="screen hidden">
+  <div class="logo"><img src="assets/icon-192.png" alt="" style="width:96px;height:96px"><img class="word" src="assets/wordmark.png" alt="콕콕!"><span class="slogan">봤노라! 찾았노라! 맞혔노라!</span></div>
+  <div class="card" style="display:flex; flex-direction:column; gap:12px">
+    <label class="field">방 번호 4자리<input class="inp" id="codeInput" inputmode="numeric" maxlength="4" placeholder="선생님 화면의 번호" style="font-size:24px; text-align:center; font-family:var(--display)"></label>
+    <button class="btn big orange" id="btnJoin">들어가기</button>
+  </div>
+</section>
+
+<!-- 번호 고르기 -->
+<section id="sPick" class="screen hidden">
+  <div class="logo"><img class="word" src="assets/wordmark.png" alt="콕콕!"><span class="slogan">봤노라! 찾았노라! 맞혔노라!</span></div>
+  <div class="card" style="display:flex; justify-content:space-between; align-items:center; padding:10px 16px"><b>들어온 방</b><span class="display" style="font-size:18px" id="pickRoom"></span></div>
+  <div class="card" style="display:flex; flex-direction:column; gap:12px">
+    <div class="row display" style="justify-content:space-between; font-size:18px"><span>내 번호를 골라요</span><span class="pill blue" id="pickLabel">번호 선택</span></div>
+    <div class="num-grid" id="numGrid"></div>
+    <p class="muted" style="margin:0; font-size:13px">줄 그어진 번호는 친구가 이미 골랐어요.</p>
+  </div>
+  <div class="card hidden" id="teamBox" style="display:flex; flex-direction:column; gap:10px">
+    <div class="display" style="font-size:18px">내 조끼 색을 골라요</div>
+    <div class="team-row" id="teamRow"></div>
+  </div>
+  <button class="btn big orange" id="btnEnter" disabled>들어가기</button>
+</section>
+
+<!-- 기다리기 -->
+<section id="sLobby" class="screen hidden">
+  <div class="logo"><img src="assets/icon-192.png" alt="" style="width:110px;height:110px"><img class="word" src="assets/wordmark.png" alt="콕콕!"></div>
+  <div class="card" style="text-align:center; display:flex; flex-direction:column; gap:10px; align-items:center">
+    <div class="display" style="font-size:26px" id="lobbyMe"></div>
+    <div id="lobbyMode" class="pill yellow"></div>
+    <p style="margin:0; line-height:1.6" id="lobbyHelp"></p>
+  </div>
+  <div class="card" style="display:flex; flex-direction:column; gap:10px">
+    <b>카메라를 미리 켜 둘까요?</b>
+    <p class="muted" style="margin:0; font-size:14px">게임이 시작되면 뒤쪽 카메라를 써요. 지금 허용해 두면 바로 시작할 수 있어요.</p>
+    <button class="btn yellow" id="btnPrep">카메라 허용하기</button>
+    <span class="muted" style="font-size:13px" id="prepState"></span>
+  </div>
+  <p class="display" style="text-align:center; font-size:20px" id="lobbyWait">선생님이 시작하면 바로 시작돼요</p>
+  <button class="btn small" id="btnLeave" style="align-self:center">번호 다시 고르기</button>
+</section>
+
+<!-- 게임 -->
+<section id="sPlay" class="hidden">
+  <div class="topbar">
+    <span class="pill dark" id="meTag"></span>
+    <span class="score-badge"><span class="coin"></span><span id="scoreTxt">0</span>점</span>
+    <span class="pill" id="timeTxt">--:--</span>
+  </div>
+  <div class="cam" id="cam">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas class="overlay" id="overlay"></canvas>
+    <div class="guide-ring hidden" id="guideRing"></div>
+    <div class="hint-top" id="hintTop"></div>
+    <button class="btn big green found-chip hidden" id="foundChip"></button>
+    <div class="warn-chip hidden" id="warnChip"></div>
+    <div class="center-msg hidden" id="camMsg"></div>
+  </div>
+  <div class="bottom" id="bottomT">
+    <div style="flex:1; display:flex; flex-direction:column; gap:6px">
+      <div class="row" style="justify-content:space-between"><span class="display" style="font-size:16px">내 보물함</span><span class="display" style="font-size:16px" id="foundTxt"></span></div>
+      <div class="gems" id="gems"></div>
+    </div>
+  </div>
+  <div class="bottom hidden" id="bottomG">
+    <div class="card" style="flex:1; padding:10px 14px; display:flex; flex-direction:column; gap:6px">
+      <div class="row display" style="justify-content:space-between; font-size:16px"><span style="white-space:nowrap">남은 콕 <span id="kokTxt" style="font-size:20px"></span></span><span class="pill yellow" id="rechargeTxt" style="font-size:13px"></span></div>
+      <div class="kok-bar" id="kokBar"></div>
+      <div class="muted" style="font-size:12px; font-weight:700">화면 속 동그라미를 콕! 가운데일수록 높은 점수</div>
+    </div>
+    <button class="btn orange hidden" id="btnRecharge" style="flex-direction:column; line-height:1.2; min-height:84px">선생님께<br>충전 받기</button>
+  </div>
+  <div class="hidden" id="demoTools" style="position:absolute; right:8px; top:64px; z-index:9; display:flex; flex-direction:column; gap:6px; background:rgba(255,255,255,.92); border:2px solid #15181C; border-radius:12px; padding:8px; font-size:12px"></div>
+</section>
+
+<!-- 문제 -->
+<section id="sQuiz" class="hidden">
+  <div class="inner">
+    <div class="row" style="justify-content:space-between">
+      <button class="icon-btn" id="btnQuizClose" aria-label="닫기"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="#15181C" stroke-width="3.5" stroke-linecap="round"/></svg></button>
+      <span class="score-badge"><span class="coin"></span><span id="qScore">0</span>점</span>
+      <span class="pill yellow" id="qNo"></span>
+    </div>
+    <div class="chest-stage" id="chestStage"></div>
+    <div class="card qcard" id="qCard"></div>
+    <div class="answers" id="answers" style="margin-top:auto"></div>
+  </div>
+</section>
+
+<!-- 끝 -->
+<section id="sEnd" class="screen hidden">
+  <div class="logo"><img src="assets/icon-192.png" alt="" style="width:96px;height:96px"><img class="word" src="assets/wordmark.png" alt="콕콕!"></div>
+  <div class="card" style="text-align:center; display:flex; flex-direction:column; gap:10px; align-items:center" id="endBox"></div>
+</section>
+
+<script src="lib/jsQR.js"></script>
+<script type="module" src="student.js"></script>
+</body>
+</html>

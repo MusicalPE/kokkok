@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>콕콕! 선생님</title>
+<link rel="icon" href="assets/icon-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 18px 20px 60px; }
+  header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand img.icon { width: 48px; height: 48px; }
+  .brand img.word { height: 44px; }
+  .demo-banner { background: var(--ink); color: var(--yellow); border-radius: 14px; padding: 8px 14px; font-weight: 700; font-size: 14px; margin-bottom: 14px; }
+  .center-box { max-width: 520px; margin: 60px auto; text-align: center; display: flex; flex-direction: column; gap: 16px; align-items: center; }
+  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .room-card { cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+  .room-card:hover { background: var(--soft-yellow); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
+  .tab.active { background: var(--yellow); }
+  .tab { background: var(--white); }
+  .live { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .live .left { flex: 1 1 240px; max-width: 280px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+  .live .mid { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .live .right { flex: 1 1 260px; max-width: 340px; display: flex; flex-direction: column; gap: 14px; }
+  .qr-box svg { width: 100%; height: auto; display: block; border-radius: 12px; }
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+  .pcard { border: var(--line); border-radius: 16px; box-shadow: var(--shadow-sm); padding: 10px 12px; background: var(--white); display: flex; flex-direction: column; gap: 5px; }
+  .pcard .no { font-family: var(--display); font-size: 22px; display: flex; justify-content: space-between; align-items: baseline; }
+  .pcard.req { background: var(--soft-yellow); animation: blink 1s ease-in-out infinite alternate; }
+  .pcard.done { background: var(--soft-green); }
+  .pcard.off { opacity: .55; }
+  @keyframes blink { to { box-shadow: 0 3px 0 var(--ink), 0 0 0 5px var(--orange); } }
+  .bar { height: 14px; background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+  .bar > div { height: 100%; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .treasure { display: flex; flex-direction: column; gap: 10px; }
+  .q { border: 2px dashed #8A9099; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: #FFFDF5; }
+  .q .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .big-timer { font-family: var(--display); font-size: 40px; text-align: center; }
+  .score-big { font-family: var(--display); font-size: 34px; }
+  h2 { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 0; }
+  h3 { font-family: var(--display); font-weight: 400; font-size: 20px; margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <img class="icon" src="assets/icon-192.png" alt="">
+      <img class="word" src="assets/wordmark.png" alt="콕콕!">
+      <span class="pill dark">선생님</span>
+    </div>
+    <div class="row" id="userBox"></div>
+  </header>
+  <div id="demoBanner" class="demo-banner hidden">시험판으로 돌아가는 중이에요. 이 브라우저 안에서만 저장되고, 같은 브라우저의 다른 탭(학생 화면)과 연결돼요. 실제 수업에는 config.js 에 파이어베이스 설정을 넣어 주세요.</div>
+
+  <section id="vLogin" class="hidden">
+    <div class="center-box card">
+      <img src="assets/icon-192.png" alt="" style="width:110px;height:110px">
+      <h2>봤노라! 찾았노라! 맞혔노라!</h2>
+      <p class="muted" style="margin:0">교실 곳곳의 보물 코드를 찾아 문제를 푸는 보물찾기, 화면 속 친구를 콕 찍는 콕 대결. 선생님은 구글로 로그인해서 방을 만들어요.</p>
+      <button class="btn big yellow" id="btnLogin">구글로 로그인</button>
+    </div>
+  </section>
+
+  <section id="vRooms" class="hidden">
+    <div class="card" style="margin-bottom:18px; display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end">
+      <label class="field" style="flex:1 1 220px">방 이름
+        <input class="inp" id="newTitle" placeholder="예: 3학년 2반 과학 보물찾기" maxlength="40">
+      </label>
+      <label class="field" style="flex:0 1 200px">놀이
+        <select class="inp" id="newMode">
+          <option value="treasure">보물찾기</option>
+          <option value="tag">콕 대결</option>
+        </select>
+      </label>
+      <button class="btn yellow" id="btnCreate">새 방 만들기</button>
+    </div>
+    <h2 style="margin-bottom:12px">내 방</h2>
+    <div class="rooms" id="roomList"></div>
+  </section>
+
+  <section id="vRoom" class="hidden">
+    <div class="row" style="flex-wrap:wrap; justify-content:space-between">
+      <div class="row" style="flex-wrap:wrap">
+        <button class="btn small" id="btnBack">← 내 방</button>
+        <h2 id="roomTitle"></h2>
+        <span class="pill yellow" id="roomCodePill"></span>
+        <span class="pill" id="roomModePill"></span>
+      </div>
+      <button class="btn small" id="btnDeleteRoom">방 지우기</button>
+    </div>
+    <nav class="tabs" aria-label="방 메뉴">
+      <button class="btn small tab active" data-tab="live">진행</button>
+      <button class="btn small tab" data-tab="settings">설정</button>
+      <button class="btn small tab" data-tab="quiz" id="tabQuizBtn">문제</button>
+      <button class="btn small tab" data-tab="print" id="tabPrintBtn">코드 인쇄</button>
+    </nav>
+
+    <!-- 진행 -->
+    <div id="tLive" class="tabpane">
+      <div class="live">
+        <div class="left">
+          <div class="card qr-box" style="text-align:center; display:flex; flex-direction:column; gap:8px">
+            <div id="joinQr"></div>
+            <div class="display" style="font-size:20px">QR로 들어오세요</div>
+            <div class="muted" style="font-size:13px; word-break:break-all" id="joinUrl"></div>
+            <button class="btn small" id="btnCopy">주소 복사</button>
+          </div>
+          <div class="card" style="display:flex; flex-direction:column; gap:10px">
+            <div class="row" style="justify-content:space-between"><h3>진행</h3><span class="pill" id="statusPill"></span></div>
+            <div class="big-timer" id="timer">--:--</div>
+            <button class="btn orange" id="btnStart">시작</button>
+            <button class="btn" id="btnPause">멈춤</button>
+            <button class="btn" id="btnEnd">끝내기</button>
+            <button class="btn small" id="btnReset">점수 지우고 다시 준비</button>
+          </div>
+        </div>
+        <div class="mid">
+          <div class="row" style="justify-content:space-between">
+            <h3>학생 현황 <span class="muted" style="font-size:15px" id="playerCount"></span></h3>
+            <span class="muted" style="font-size:13px">충전 요청이 오면 카드가 깜빡여요. 학생이 앞에 오면 충전을 눌러 주세요.</span>
+          </div>
+          <div class="players" id="playerGrid"></div>
+        </div>
+        <div class="right" id="liveRight"></div>
+      </div>
+    </div>
+
+    <!-- 설정 -->
+    <div id="tSettings" class="tabpane hidden">
+      <div class="grid2" id="settingsForm"></div>
+      <div style="margin-top:16px" class="row"><button class="btn yellow" id="btnSaveSettings">설정 저장</button><span class="muted" style="font-size:14px">게임 중에 바꾸면 다음 시작부터 적용돼요.</span></div>
+    </div>
+
+    <!-- 문제 -->
+    <div id="tQuiz" class="tabpane hidden">
+      <div class="card" style="margin-bottom:16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center">
+        <span class="muted" style="font-size:14px; flex:1 1 300px">보물 하나에 문제를 여러 개 넣으면 찍을 때마다 무작위로 나와요. 순서대로 찾기에서는 맞히면 '다음 보물 힌트'가 보여요. 코드에는 보물 번호만 들어가니 답은 새지 않아요.</span>
+        <button class="btn small" id="btnSaveSet">문제 세트로 저장</button>
+        <select class="inp" id="setSelect" style="width:auto; min-width:180px"><option value="">저장한 세트 불러오기</option></select>
+        <button class="btn small" id="btnLoadSet">불러오기</button>
+      </div>
+      <div class="grid2" id="quizList"></div>
+      <div style="margin-top:16px" class="row"><button class="btn yellow" id="btnSaveQuiz">문제 저장</button></div>
+    </div>
+
+    <!-- 인쇄 -->
+    <div id="tPrint" class="tabpane hidden">
+      <div class="card" style="display:flex; flex-direction:column; gap:12px; max-width:640px">
+        <h3>보물 코드 인쇄</h3>
+        <p class="muted" style="margin:0">A4 한 장에 A6 보물 카드 4장이 들어가요. 교실 곳곳에 붙여 주세요. 코드에는 보물 번호만 들어 있어서, 문제를 바꿔도 같은 카드를 계속 쓸 수 있어요.</p>
+        <button class="btn yellow" id="btnPrint">인쇄 화면 열기</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="lib/qrcode.js"></script>
+<script type="module" src="teacher.js"></script>
+</body>
+</html>

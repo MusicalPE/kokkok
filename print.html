@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>콕콕! 보물 코드 인쇄</title>
+<link rel="icon" href="assets/icon-64.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@700;900&display=swap">
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F0F2F5; font-family: 'Noto Sans KR', sans-serif; color: #15181C; }
+  .bar { position: sticky; top: 0; background: #FFD43B; border-bottom: 3px solid #15181C; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; z-index: 2; }
+  .bar button { font-family: 'Jua', sans-serif; font-size: 18px; border: 3px solid #15181C; border-radius: 14px; background: #FF8A3D; padding: 8px 18px; box-shadow: 0 3px 0 #15181C; cursor: pointer; }
+  .bar label { font-weight: 700; display: flex; gap: 6px; align-items: center; }
+  .bar input { width: 70px; font-size: 16px; padding: 6px; border: 2.5px solid #15181C; border-radius: 10px; }
+  .page { width: 210mm; height: 297mm; margin: 16px auto; background: #fff; display: grid; grid-template-columns: 105mm 105mm; grid-template-rows: 148.5mm 148.5mm; page-break-after: always; break-after: page; }
+  .tcard { position: relative; width: 105mm; height: 148.5mm; background: url('assets/card-frame.jpg') center / 100% 100% no-repeat; outline: 0.2mm dashed #bbb; outline-offset: -0.1mm; }
+  .qr { position: absolute; left: 17.4%; top: 26.5%; width: 62.8%; height: 44.4%; display: flex; align-items: center; justify-content: center; }
+  .qr svg { width: 80%; height: 80%; }
+  .no { position: absolute; left: 28.7%; top: 82.6%; width: 40.2%; height: 7.8%; display: flex; align-items: center; justify-content: center; font-family: 'Jua', sans-serif; font-size: 24pt; }
+  .tag { position: absolute; left: 0; right: 0; top: 7%; text-align: center; font-family: 'Jua', sans-serif; font-size: 13pt; }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; } .tcard { outline: none; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b style="font-family:'Jua',sans-serif; font-size:20px">콕콕! 보물 코드</b>
+  <label>보물 개수 <input id="n" type="number" min="1" max="40"></label>
+  <label><input id="cut" type="checkbox" checked style="width:auto"> 자르는 선 보이기</label>
+  <button id="go">인쇄하기</button>
+  <span style="font-size:14px">A4 한 장에 4장. 인쇄 설정에서 '배경 그래픽'을 켜고, 배율은 100%(실제 크기)로 해 주세요.</span>
+</div>
+<div id="pages"></div>
+<script src="lib/qrcode.js"></script>
+<script type="module">
+  import { qrSvg, QR_PREFIX } from './common.js';
+  const q = new URLSearchParams(location.search);
+  const nInp = document.getElementById('n');
+  nInp.value = Math.max(1, Math.min(40, Number(q.get('n')) || 10));
+  function render() {
+    const n = Math.max(1, Math.min(40, Number(nInp.value) || 1));
+    let html = '';
+    for (let p = 0; p < Math.ceil(n / 4); p++) {
+      html += '<div class="page">';
+      for (let i = 1; i <= 4; i++) {
+        const k = p * 4 + i;
+        if (k > n) { html += '<div></div>'; continue; }
+        html += `<div class="tcard"><div class="tag">콕콕! 보물 코드</div><div class="qr">${qrSvg(QR_PREFIX + k, 8, 0)}</div><div class="no">보물 ${k}번</div></div>`;
+      }
+      html += '</div>';
+    }
+    document.getElementById('pages').innerHTML = html;
+    document.querySelectorAll('.tcard').forEach(c => c.style.outlineStyle = document.getElementById('cut').checked ? 'dashed' : 'none');
+  }
+  nInp.oninput = render;
+  document.getElementById('cut').onchange = render;
+  document.getElementById('go').onclick = () => window.print();
+  render();
+</script>
+</body>
+</html>
