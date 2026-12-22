@@ -313,7 +313,7 @@ function renderSettings() {
   const groups = [['공통', SETTINGS_UI.common], [room.mode === 'treasure' ? '보물찾기' : '콕 대결', SETTINGS_UI[room.mode]]];
   $('#settingsForm').innerHTML = groups.map(([title, items]) => `<div class="card" style="display:flex; flex-direction:column; gap:12px"><h3>${title}</h3>${items.map(it => {
     const v = s[it.k];
-    if (it.type === 'check') return `<label class="row" style="font-weight:700; font-size:15px; gap:10px"><input type="checkbox" data-k="${it.k}" ${v ? 'checked' : ''} style="width:22px;height:22px">${it.label}</label>`;
+    if (it.type === 'check') return `<label style="display:flex; align-items:center; font-weight:700; font-size:15px; gap:10px"><input type="checkbox" data-k="${it.k}" ${v ? 'checked' : ''} style="width:22px;height:22px;flex:none;margin:0"><span style="flex:1">${it.label}</span></label>`;
     if (it.type === 'select') return `<label class="field">${it.label}<select class="inp" data-k="${it.k}">${it.opts.map(([ov, ol]) => `<option value="${ov}" ${String(ov) === String(v) ? 'selected' : ''}>${ol}</option>`).join('')}</select></label>`;
     return `<label class="field">${it.label}<input class="inp" type="number" data-k="${it.k}" min="${it.min}" max="${it.max}" value="${v}"></label>`;
   }).join('')}</div>`).join('') + (room.mode === 'tag' ? `<div class="card" style="font-size:14px; line-height:1.6"><h3 style="margin-bottom:6px">점수 규칙</h3>화면에 친구(팀전은 상대 팀 조끼)가 보이면 과녁 동그라미가 떠요. 가운데 10점, 둘레 6점, 바깥 3점. 움직이는 친구는 2배, 멀리 있는 친구는 +2~4점. 콕을 다 쓰면 선생님께 와서 충전해요. 모두 콕과 충전을 다 쓰거나 시간이 끝나면 점수가 높은 쪽이 이겨요.</div>` : '');
