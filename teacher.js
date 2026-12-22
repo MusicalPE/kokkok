@@ -56,14 +56,31 @@ function openRooms() {
   if (offRooms) offRooms();
   offRooms = db.watch('userRooms/' + me.uid, v => {
     const items = Object.entries(v || {}).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
-    $('#roomList').innerHTML = items.length ? items.map(([c, r]) => `
+    $('#roomList').innerHTML = `<button class="newcard" id="newCard"><span class="plus" aria-hidden="true">+</span><span class="display" style="font-size:22px">새 방 만들기</span><span class="muted" style="font-size:14px">방 이름과 놀이만 고르면 끝</span></button>` +
+      items.map(([c, r]) => `
       <button class="card room-card" data-code="${esc(c)}">
-        <div class="row" style="justify-content:space-between; width:100%"><span class="display" style="font-size:20px">${esc(r.title || '이름 없는 방')}</span><span class="pill yellow">${esc(c)}</span></div>
-        <span class="muted" style="font-size:14px">${esc(MODE_NAME[r.mode] || '')} · ${new Date(r.createdAt || 0).toLocaleDateString('ko-KR')}</span>
-      </button>`).join('') : '<p class="muted">아직 만든 방이 없어요. 위에서 새 방을 만들어 보세요.</p>';
+        <span class="mcover ${r.mode === 'tag' ? 'tag' : 'treasure'}"><span class="pill dark code">방 ${esc(c)}</span>${r.mode === 'tag' ? '<span class="tgt"></span>' : '<img src="assets/chest-open.png" alt="">'}</span>
+        <span class="rbody"><span class="display" style="font-size:21px">${esc(r.title || '이름 없는 방')}</span>
+        <span class="muted" style="font-size:14px">${esc(MODE_NAME[r.mode] || '')} · ${new Date(r.createdAt || 0).toLocaleDateString('ko-KR')}</span></span>
+      </button>`).join('');
+    $('#newCard').onclick = openNewModal;
     $$('.room-card').forEach(b => b.onclick = () => openRoom(b.dataset.code));
   });
 }
+
+function openNewModal() {
+  $('#newTitle').value = '';
+  pickMode('treasure');
+  $('#newModal').classList.remove('hidden');
+  setTimeout(() => $('#newTitle').focus(), 50);
+}
+function closeNewModal() { $('#newModal').classList.add('hidden'); }
+function pickMode(m) { $('#newMode').value = m; $$('.mode-opt').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); }
+$$('.mode-opt').forEach(b => b.onclick = () => pickMode(b.dataset.mode));
+$('#btnNewCancel').onclick = closeNewModal;
+$('#newModal').addEventListener('click', e => { if (e.target.id === 'newModal') closeNewModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNewModal(); });
+$('#newTitle').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnCreate').click(); });
 
 function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), ms))]); }
 function dbErrorMsg(e) {
@@ -87,7 +104,7 @@ async function createRoom() {
   const now = Date.now();
   await withTimeout(db.set('rooms/' + c, { owner: me.uid, title, mode, status: 'lobby', createdAt: now, settings: defaultSettings() }), 8000);
   await withTimeout(db.set('userRooms/' + me.uid + '/' + c, { title, mode, createdAt: now }), 8000);
-  $('#newTitle').value = '';
+  closeNewModal();
   openRoom(c);
 }
 

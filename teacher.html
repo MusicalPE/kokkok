@@ -17,9 +17,29 @@
   .brand img.word { height: 44px; }
   .demo-banner { background: var(--ink); color: var(--yellow); border-radius: 14px; padding: 8px 14px; font-weight: 700; font-size: 14px; margin-bottom: 14px; }
   .center-box { max-width: 520px; margin: 60px auto; text-align: center; display: flex; flex-direction: column; gap: 16px; align-items: center; }
-  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
-  .room-card { cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 6px; }
-  .room-card:hover { background: var(--soft-yellow); }
+  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+  .room-card { cursor: pointer; text-align: left; display: flex; flex-direction: column; padding: 0; overflow: hidden; font: inherit; color: inherit; transition: transform .12s; }
+  .room-card:hover { transform: translateY(-3px); }
+  .room-card .rbody { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .mcover { display: flex; align-items: center; justify-content: center; height: 130px; border-bottom: 3px solid var(--ink); position: relative; }
+  .mcover.treasure { background: #FFE9A8; }
+  .mcover.tag { background: #CFE6FF; }
+  .mcover img { height: 110px; }
+  .mcover .code { position: absolute; left: 10px; top: 10px; }
+  .tgt { width: 92px; height: 92px; border-radius: 50%; border: 3px solid var(--ink); background: radial-gradient(circle, var(--orange) 0 18%, var(--ink) 18% 21%, var(--yellow) 21% 48%, var(--ink) 48% 52%, #fff 52%); }
+  .newcard { cursor: pointer; border: 3px dashed var(--ink); border-radius: 22px; background: rgba(255,255,255,.55); min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: inherit; color: var(--ink); }
+  .newcard:hover { background: #fff; }
+  .newcard .plus { width: 58px; height: 58px; border-radius: 50%; background: var(--ink); color: var(--yellow); font-size: 40px; line-height: 56px; font-family: var(--display); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(21,24,28,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .modal-bg.hidden { display: none; }
+  .modal { width: min(560px, 100%); display: flex; flex-direction: column; gap: 12px; }
+  .mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mode-opt { cursor: pointer; border: 3px solid var(--ink); border-radius: 18px; background: #fff; padding: 0 0 10px; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; color: inherit; text-align: center; }
+  .mode-opt .mcover { width: 100%; height: 100px; }
+  .mode-opt .mcover img { height: 84px; }
+  .mode-opt .tgt { width: 70px; height: 70px; }
+  .mode-opt .muted { font-size: 13px; padding: 0 8px; }
+  .mode-opt.on { box-shadow: 0 0 0 4px var(--orange); }
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
   .tab.active { background: var(--yellow); }
   .tab { background: var(--white); }
@@ -71,21 +91,29 @@
   </section>
 
   <section id="vRooms" class="hidden">
-    <div class="card" style="margin-bottom:18px; display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end">
-      <label class="field" style="flex:1 1 220px">방 이름
-        <input class="inp" id="newTitle" placeholder="예: 3학년 2반 과학 보물찾기" maxlength="40">
-      </label>
-      <label class="field" style="flex:0 1 200px">놀이
-        <select class="inp" id="newMode">
-          <option value="treasure">보물찾기</option>
-          <option value="tag">콕 대결</option>
-        </select>
-      </label>
-      <button class="btn yellow" id="btnCreate">새 방 만들기</button>
-    </div>
-    <h2 style="margin-bottom:12px">내 방</h2>
+    <h2 style="margin:4px 0 4px">내 방</h2>
+    <p class="muted" style="margin:0 0 14px; font-size:14px">방 하나가 수업 하나예요. 보물 문제와 설정은 방에 그대로 남아서 다음 시간에 다시 열어 쓸 수 있어요.</p>
     <div class="rooms" id="roomList"></div>
   </section>
+
+  <div class="modal-bg hidden" id="newModal">
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="newModalTitle">
+      <h2 id="newModalTitle" style="margin:0">새 방 만들기</h2>
+      <label class="field">방 이름
+        <input class="inp" id="newTitle" placeholder="예: 3학년 2반 과학 보물찾기" maxlength="40">
+      </label>
+      <div class="field">놀이</div>
+      <input type="hidden" id="newMode" value="treasure">
+      <div class="mode-pick">
+        <button type="button" class="mode-opt on" data-mode="treasure"><span class="mcover treasure"><img src="assets/chest-open.png" alt=""></span><b>보물찾기</b><span class="muted">교실 곳곳 QR을 찾아 문제 풀기</span></button>
+        <button type="button" class="mode-opt" data-mode="tag"><span class="mcover tag"><span class="tgt"></span></span><b>콕 대결</b><span class="muted">화면 속 과녁을 콕! 정확도 점수</span></button>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn" id="btnNewCancel">닫기</button>
+        <button class="btn yellow" id="btnCreate">만들기</button>
+      </div>
+    </div>
+  </div>
 
   <section id="vRoom" class="hidden">
     <div class="row" style="flex-wrap:wrap; justify-content:space-between">
