@@ -53,6 +53,19 @@
   .center-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px; color: #fff; z-index: 6; background: rgba(21,24,28,.7); font-weight: 700; }
 
   /* 문제 */
+  #sDone { position: fixed; inset: 0; background: var(--yellow); z-index: 25; overflow-y: auto; }
+  #sDone .inner { max-width: 520px; margin: 0 auto; min-height: 100%; padding: calc(20px + env(safe-area-inset-top)) 18px 24px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; text-align: center; }
+  .done-chest { width: 170px; align-self: center; animation: pop .6s ease-out; }
+  .done-title { font-size: 30px; line-height: 1.25; }
+  .done-praise { font-size: 18px; font-weight: 700; line-height: 1.6; }
+  .done-list { text-align: left; display: flex; flex-direction: column; gap: 10px; }
+  .done-list ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .done-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; line-height: 1.5; font-weight: 700; }
+  .done-list li img { width: 30px; height: 30px; flex: none; }
+  .done-list li small { display: block; font-weight: 400; opacity: .7; font-size: 13px; }
+  .learn { align-self: stretch; box-sizing: border-box; text-align: left; background: #E6F8EE; border: var(--line); border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .learn .t { font-size: 18px; font-weight: 900; line-height: 1.5; }
+  @keyframes pop { 0% { transform: scale(.5); opacity: 0 } 70% { transform: scale(1.08) } 100% { transform: scale(1); opacity: 1 } }
   #sQuiz { position: fixed; inset: 0; background: var(--yellow); z-index: 20; overflow-y: auto; }
   #sQuiz .inner { max-width: 520px; margin: 0 auto; min-height: 100%; padding: calc(16px + env(safe-area-inset-top)) 18px 22px; display: flex; flex-direction: column; gap: 12px; }
   .chest-stage { height: 190px; display: flex; align-items: center; justify-content: center; position: relative; }
@@ -126,7 +139,7 @@
 <section id="sPlay" class="hidden">
   <div class="topbar">
     <span class="pill dark" id="meTag"></span>
-    <span class="score-badge"><span class="coin"></span><span id="scoreTxt">0</span>점</span>
+    <span class="score-badge" id="scoreBadge"><span class="coin"></span><span id="scoreTxt">0</span>점</span>
     <span class="pill" id="timeTxt">--:--</span>
   </div>
   <div class="cam" id="cam">
@@ -160,12 +173,26 @@
   <div class="inner">
     <div class="row" style="justify-content:space-between">
       <button class="icon-btn" id="btnQuizClose" aria-label="닫기"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="#15181C" stroke-width="3.5" stroke-linecap="round"/></svg></button>
-      <span class="score-badge"><span class="coin"></span><span id="qScore">0</span>점</span>
+      <span class="score-badge" id="qScoreBadge"><span class="coin"></span><span id="qScore">0</span>점</span>
       <span class="pill yellow" id="qNo"></span>
     </div>
     <div class="chest-stage" id="chestStage"></div>
     <div class="card qcard" id="qCard"></div>
     <div class="answers" id="answers" style="margin-top:auto"></div>
+  </div>
+</section>
+
+<!-- 완주 칭찬 -->
+<section id="sDone" class="hidden">
+  <div class="inner">
+    <img src="assets/chest-open.png" alt="" class="done-chest">
+    <div class="display done-title" id="doneTitle">탐험 완료!</div>
+    <div class="card done-praise" id="donePraise"></div>
+    <div class="card done-list">
+      <div class="pill green" style="align-self:flex-start">오늘 모은 배움</div>
+      <ol id="donePoints"></ol>
+    </div>
+    <button class="btn big yellow" id="btnDoneClose">확인</button>
   </div>
 </section>
 

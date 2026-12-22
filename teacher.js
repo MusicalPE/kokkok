@@ -198,6 +198,7 @@ function renderLive() {
   const s = room.settings;
   const isT = room.mode === 'treasure';
   const total = s.treasureCount;
+  const learnMode = isT && s.order === 'seq' && !s.seqScore;
   $('#playerGrid').innerHTML = ps.length ? ps.map(p => {
     const found = Object.keys(p.found || {}).length;
     const req = !isT && p.recharge && p.recharge.requested;
@@ -209,7 +210,7 @@ function renderLive() {
     const pct = isT ? Math.round(found / total * 100) : 0;
     const left = p.recharge && p.recharge.left != null ? p.recharge.left : s.recharges;
     return `<div class="pcard ${req ? 'req' : ''} ${done ? 'done' : ''}">
-      <div class="no"><span>${p.num}번</span><span style="font-size:17px">${p.score || 0}점</span></div>
+      <div class="no"><span>${p.num}번</span><span style="font-size:17px">${learnMode ? (done ? '완주!' : `${found}/${total}`) : (p.score || 0) + '점'}</span></div>
       <div class="row" style="gap:6px; flex-wrap:wrap; font-size:13px; font-weight:700">${team}<span>${esc(status)}</span></div>
       ${isT ? `<div class="bar"><div style="width:${pct}%; background:var(--green)"></div></div>` : ''}
       ${req ? `<button class="btn small orange" data-charge="${p.num}">충전 (${left < 0 ? '무제한' : left + '번 남음'})</button>` : ''}
@@ -238,8 +239,11 @@ function renderLive() {
       rows += `<div class="row" style="gap:8px"><span style="width:56px; font-weight:700; font-size:14px">보물 ${n}</span><div class="bar" style="flex:1"><div style="width:${r}%; background:${r >= 60 ? 'var(--green)' : 'var(--orange)'}"></div></div><span class="muted" style="width:84px; text-align:right; font-size:12px">${tries ? r + '% · ' + tries + '회' : '아직'}</span></div>`;
     }
     const qCount = Object.keys(room.treasures || {}).filter(k => list((room.treasures[k] || {}).questions).length).length;
-    right.innerHTML = `<div class="card" style="display:flex; flex-direction:column; gap:10px"><h3>보물별 정답률</h3>${rows}</div>
-      <div class="card" style="font-size:14px"><b>${MODE_NAME.treasure}</b> · ${s.order === 'seq' ? '순서대로 찾기' : '자유 탐험'}<br>문제가 들어간 보물 ${qCount} / ${total}개${qCount < total ? '<br><span style="color:#B23C00; font-weight:700">문제가 없는 보물은 열어도 점수만 받아요.</span>' : ''}</div>`;
+    const doneList = ps.filter(p => Object.keys(p.found || {}).length >= total);
+    const doneCard = s.order === 'seq' ? `<div class="card" style="display:flex; flex-direction:column; gap:8px"><h3>완주한 친구 ${doneList.length} / ${ps.length}명</h3><div class="row" style="gap:6px">${doneList.map(p => `<span class="pill green">${p.num}번</span>`).join('') || '<span class="muted">아직 없어요.</span>'}</div></div>` : '';
+    const pointCount = Object.keys(room.treasures || {}).filter(k => (room.treasures[k] || {}).point).length;
+    right.innerHTML = doneCard + `<div class="card" style="display:flex; flex-direction:column; gap:10px"><h3>보물별 정답률</h3><p class="muted" style="margin:0; font-size:13px">주황 막대는 많이 틀린 보물이에요. 마무리 때 다시 짚어 주세요.</p>${rows}</div>
+      <div class="card" style="font-size:14px"><b>${MODE_NAME.treasure}</b> · ${s.order === 'seq' ? '순서대로 찾기' : '자유 탐험'}<br>문제가 들어간 보물 ${qCount} / ${total}개 · '배운 것'이 들어간 보물 ${pointCount}개${qCount < total ? '<br><span style="color:#B23C00; font-weight:700">문제가 없는 보물은 열어도 점수만 받아요.</span>' : ''}</div>`;
   } else {
     let html = '';
     if (s.tagMode === 'team') {
@@ -300,6 +304,9 @@ const SETTINGS_UI = {
     { k: 'treasureCount', label: '보물 개수', type: 'number', min: 1, max: 30 },
     { k: 'order', label: '찾는 방식', type: 'select', opts: [['free', '자유 탐험 (아무 순서로)'], ['seq', '순서대로 찾기 (맞히면 다음 힌트)']] },
     { k: 'rotateStart', label: '순서대로 찾기: 시작 번호를 학생마다 다르게', type: 'check' },
+    { k: 'unitName', label: '단원 이름 (다 찾으면 칭찬 화면에 나와요)', type: 'text', ph: '예: 3단원 물질의 상태' },
+    { k: 'praise', label: '다 찾았을 때 칭찬 한마디', type: 'text', ph: '비워 두면 기본 칭찬이 나와요' },
+    { k: 'seqScore', label: '순서대로 찾기에서도 점수·순위 보이기 (끄면 배운 내용과 완주만 보여요)', type: 'check' },
     { k: 'points', label: '맞히면 받는 점수', type: 'number', min: 1, max: 100 },
     { k: 'wrongWait', label: '틀리면 기다리는 시간(초)', type: 'number', min: 0, max: 60 }
   ],
@@ -323,6 +330,7 @@ function renderSettings() {
     const v = s[it.k];
     if (it.type === 'check') return `<label style="display:flex; align-items:center; font-weight:700; font-size:15px; gap:10px"><input type="checkbox" data-k="${it.k}" ${v ? 'checked' : ''} style="width:22px;height:22px;flex:none;margin:0"><span style="flex:1">${it.label}</span></label>`;
     if (it.type === 'select') return `<label class="field">${it.label}<select class="inp" data-k="${it.k}">${it.opts.map(([ov, ol]) => `<option value="${ov}" ${String(ov) === String(v) ? 'selected' : ''}>${ol}</option>`).join('')}</select></label>`;
+    if (it.type === 'text') return `<label class="field">${it.label}<input class="inp" type="text" data-k="${it.k}" maxlength="80" value="${esc(v || '')}" placeholder="${esc(it.ph || '')}"></label>`;
     return `<label class="field">${it.label}<input class="inp" type="number" data-k="${it.k}" min="${it.min}" max="${it.max}" value="${v}"></label>`;
   }).join('')}</div>`).join('') + (room.mode === 'tag' ? `<div class="card" style="font-size:14px; line-height:1.6"><h3 style="margin-bottom:6px">점수 규칙</h3>화면에 친구(팀전은 상대 팀 조끼)가 보이면 과녁 동그라미가 떠요. 가운데 10점, 둘레 6점, 바깥 3점. 움직이는 친구는 2배, 멀리 있는 친구는 +2~4점. 콕을 다 쓰면 선생님께 와서 충전해요. 모두 콕과 충전을 다 쓰거나 시간이 끝나면 점수가 높은 쪽이 이겨요.</div>` : '');
 }
@@ -333,6 +341,7 @@ $('#btnSaveSettings').onclick = async () => {
     const k = el.dataset.k;
     let v;
     if (el.type === 'checkbox') v = el.checked;
+    else if (el.type === 'text') v = el.value.trim();
     else if (el.type === 'number') { v = Math.max(Number(el.min), Math.min(Number(el.max), Number(el.value) || 0)); }
     else v = isNaN(Number(el.value)) ? el.value : Number(el.value);
     ch['settings/' + k] = v;
@@ -360,7 +369,8 @@ function readQuizFromDom() {
       if (q) qs.push({ type, q, choices: type === 'choice' ? choices : null, answer });
     });
     const hint = $('[data-f=hint]', tEl).value.trim();
-    if (qs.length || hint) out[n] = { questions: qs, hint };
+    const point = $('[data-f=point]', tEl).value.trim();
+    if (qs.length || hint || point) out[n] = { questions: qs, hint, point };
   });
   return out;
 }
@@ -379,6 +389,7 @@ function renderQuiz(data) {
     html += `<div class="card treasure" data-n="${n}">
       <div class="row" style="justify-content:space-between"><h3>보물 ${n}번</h3><button class="btn small" data-addq="${n}">문제 더하기</button></div>
       ${qs.map((q, i) => qHtml(q, i)).join('')}
+      <label class="field">맞히면 보여 줄 '오늘 배운 것' 한 줄<input class="inp" data-f="point" value="${esc(t.point || '')}" placeholder="예: 물은 100도에서 끓어요"></label>
       <label class="field">${seq ? `맞히면 보여 줄 다음 보물(${nextNo}번) 힌트` : '힌트 (순서대로 찾기에서 써요)'}<input class="inp" data-f="hint" value="${esc(t.hint || '')}" placeholder="예: 책이 가장 많이 모여 있는 곳"></label>
     </div>`;
   }
@@ -415,7 +426,7 @@ function keepEmpty(cur, qEl) {
   const tEl = qEl.closest('.treasure'); const n = tEl.dataset.n;
   const idx = $$('.q', tEl).indexOf(qEl);
   const type = $('[data-f=type]', qEl).value;
-  cur[n] = cur[n] || { questions: [], hint: $('[data-f=hint]', tEl).value };
+  cur[n] = cur[n] || { questions: [], hint: $('[data-f=hint]', tEl).value, point: $('[data-f=point]', tEl).value };
   if (!$('[data-f=q]', qEl).value.trim()) cur[n].questions.splice(Math.min(idx, cur[n].questions.length), 0, Object.assign(blankQ(), { type, answer: type === 'ox' ? 'O' : type === 'short' ? '' : '1' }));
   else cur[n].questions[idx].type = type;
 }
@@ -478,10 +489,11 @@ function parsePasted(text) {
     const n = parseInt(String(r[0]).replace(/[^0-9]/g, ''), 10);
     if (!n) { if (i > 0 || !/보물|번호/.test(r[0])) errs.push(`${i + 1}째 줄: 보물 번호가 없어서 건너뛰었어요.`); return; }
     if (n > 40) { errs.push(`${i + 1}째 줄: 보물 번호는 40까지예요.`); return; }
-    const [, kind = '', q = '', c1 = '', c2 = '', c3 = '', c4 = '', ans = '', hint = ''] = r;
-    const t = out[n] || (out[n] = { questions: [], hint: '' });
+    const [, kind = '', q = '', c1 = '', c2 = '', c3 = '', c4 = '', ans = '', hint = '', point = ''] = r;
+    const t = out[n] || (out[n] = { questions: [], hint: '', point: '' });
     if (hint) t.hint = hint;
-    if (!q) { if (!hint) errs.push(`${i + 1}째 줄: 문제가 비어 있어요.`); return; }
+    if (point) t.point = point;
+    if (!q) { if (!hint && !point) errs.push(`${i + 1}째 줄: 문제가 비어 있어요.`); return; }
     const choices = [c1, c2, c3, c4];
     const type = kindOf(kind, choices, ans);
     let answer = ans;
@@ -503,11 +515,11 @@ function refreshPaste() {
   const { data, errs } = parsePasted($('#pasteText').value);
   const ns = Object.keys(data).map(Number).sort((a, b) => a - b);
   const qn = ns.reduce((a, n) => a + data[n].questions.length, 0);
-  pasted = qn || ns.some(n => data[n].hint) ? data : null;
+  pasted = qn || ns.some(n => data[n].hint || data[n].point) ? data : null;
   let h = '';
   if (ns.length) {
     h += `<b style="color:var(--ink)">문제 ${qn}개 · 보물 ${ns.length}곳</b><ul style="margin:6px 0; padding-left:18px">`;
-    for (const n of ns) h += `<li>보물 ${n}번: ${data[n].questions.map(q => `${esc(q.q)} <span style="opacity:.7">(${KIND_NAME[q.type]} · 정답 ${esc(q.answer)})</span>`).join(' / ') || '(문제 없음)'}${data[n].hint ? ` — 힌트: ${esc(data[n].hint)}` : ''}</li>`;
+    for (const n of ns) h += `<li>보물 ${n}번: ${data[n].questions.map(q => `${esc(q.q)} <span style="opacity:.7">(${KIND_NAME[q.type]} · 정답 ${esc(q.answer)})</span>`).join(' / ') || '(문제 없음)'}${data[n].point ? ` — 배운 것: ${esc(data[n].point)}` : ''}${data[n].hint ? ` — 힌트: ${esc(data[n].hint)}` : ''}</li>`;
     h += '</ul>';
   }
   if (errs.length) h += `<div style="color:#c0392b; font-weight:700">${errs.map(esc).join('<br>')}</div>`;
@@ -526,6 +538,7 @@ $('#btnPasteApply').onclick = async () => {
     const c = cur[n] || { questions: [], hint: '' };
     c.questions = list(c.questions).concat(t.questions);
     if (t.hint) c.hint = t.hint;
+    if (t.point) c.point = t.point;
     cur[n] = c;
   }
   const maxN = Math.max(...Object.keys(cur).map(Number), 0);

@@ -160,9 +160,38 @@ function renderTime() {
 function renderHud() {
   if (!player || !room) return;
   const sc = player.score || 0;
-  $('#scoreTxt').textContent = sc; $('#qScore').textContent = sc;
+  if (showScore()) {
+    $('#scoreBadge').innerHTML = `<span class="coin"></span><span id="scoreTxt">${sc}</span>점`;
+    $('#qScoreBadge').innerHTML = `<span class="coin"></span><span id="qScore">${sc}</span>점`;
+  } else {
+    const f = Object.keys(player.found || {}).length, t = S().treasureCount;
+    const gem = '<img src="assets/gem-diamond.png" alt="찾은 보물" style="width:22px;height:22px">';
+    $('#scoreBadge').innerHTML = `${gem}<span id="scoreTxt">${f} / ${t}</span>`;
+    $('#qScoreBadge').innerHTML = `${gem}<span id="qScore">${f} / ${t}</span>`;
+  }
   if (room.mode === 'treasure') renderGems(); else renderKok();
 }
+
+// 순서대로 찾기는 기본으로 점수 대신 '배움'을 보여 줘요 (선생님이 켜면 점수도)
+function showScore() { const s = S(); return !(room.mode === 'treasure' && s.order === 'seq' && !s.seqScore); }
+function pointOf(n) { return (room.treasures && room.treasures[n] && room.treasures[n].point) || ''; }
+function showDone() {
+  const s = S();
+  const found = Object.keys(player.found || {}).map(Number);
+  const order = s.order === 'seq'
+    ? found.slice().sort((a, b) => (player.found[a] || 0) - (player.found[b] || 0))
+    : found.slice().sort((a, b) => a - b);
+  const unit = (s.unitName || '').trim();
+  $('#doneTitle').textContent = unit ? `${unit}\n탐험 완료!` : '보물 탐험 완료!';
+  $('#doneTitle').style.whiteSpace = 'pre-line';
+  $('#donePraise').textContent = (s.praise || '').trim() || '보물을 하나도 빠짐없이 찾아냈어요. 이 단원에서 꼭 알아야 할 내용을 모두 익혔어요. 정말 잘했어요!';
+  const items = order.map((n, i) => ({ n, p: pointOf(n), g: GEMS[i % GEMS.length] })).filter(x => x.p);
+  $('#donePoints').innerHTML = items.length
+    ? items.map(x => `<li><img src="assets/gem-${x.g}.png" alt=""><span>${esc(x.p)}<small>보물 ${x.n}번</small></span></li>`).join('')
+    : `<li>보물 ${found.length}개를 모두 찾았어요!</li>`;
+  $('#sDone').classList.remove('hidden');
+}
+$('#btnDoneClose').onclick = () => $('#sDone').classList.add('hidden');
 
 // ---------- 보물찾기 ----------
 let scanId = null, detected = null, detectedAt = 0;
@@ -285,7 +314,7 @@ async function answer(ok) {
   db.add(`rooms/${code}/stats/${n}/tries`, 1);
   if (ok) {
     stage.insertAdjacentHTML('afterbegin', `<img class="fx fx-pop" src="assets/fx-correct.png" alt="">`);
-    stage.insertAdjacentHTML('beforeend', `<div class="stamp" style="background:var(--green)">정답! +${s.points}점 · 보석 획득</div>`);
+    stage.insertAdjacentHTML('beforeend', `<div class="stamp" style="background:var(--green)">${showScore() ? `정답! +${s.points}점 · 보석 획득` : '정답! 보석 획득'}</div>`);
     db.add(`rooms/${code}/stats/${n}/correct`, 1);
     const ch = {};
     ch['found/' + n] = Date.now();
@@ -296,13 +325,16 @@ async function answer(ok) {
     const hint = (room.treasures && room.treasures[n] && room.treasures[n].hint) || '';
     const foundNow = Object.assign({}, player.found || {}, { [n]: 1 });
     const allDone = Object.keys(foundNow).length >= s.treasureCount;
+    const point = pointOf(n);
+    let card = '';
+    if (point) card += `<div class="learn"><span class="pill green">오늘 배운 것</span><div class="t">${esc(point)}</div></div>`;
     if (s.order === 'seq' && !allDone) {
       const nx = n % s.treasureCount + 1;
-      $('#qCard').style.background = 'var(--soft-blue)';
-      $('#qCard').innerHTML = `<span class="pill blue">다음 보물 힌트 · ${nx}번</span><div class="qtext">${hint ? esc(hint) : nx + '번 보물을 찾아봐!'}</div>`;
+      card += `<div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start; ${point ? 'margin-top:10px' : ''}"><span class="pill blue">다음 보물 힌트 · ${nx}번</span><div class="qtext">${hint ? esc(hint) : nx + '번 보물을 찾아봐!'}</div></div>`;
     }
-    $('#answers').insertAdjacentHTML('beforeend', `<button class="btn big yellow" id="btnGoOn">${allDone ? '보물을 다 찾았어요!' : '다음 보물 찾으러 가기'}</button>`);
-    $('#btnGoOn').onclick = () => closeQuiz();
+    if (card) { $('#qCard').style.background = point ? '' : 'var(--soft-blue)'; $('#qCard').innerHTML = card; }
+    $('#answers').insertAdjacentHTML('beforeend', `<button class="btn big yellow" id="btnGoOn">${allDone ? '탐험 완료! 확인하러 가기' : '다음 보물 찾으러 가기'}</button>`);
+    $('#btnGoOn').onclick = () => { closeQuiz(); if (allDone) setTimeout(showDone, 150); };
   } else {
     stage.insertAdjacentHTML('afterbegin', `<img class="fx fx-wob" src="assets/fx-wrong.png" alt="">`);
     stage.insertAdjacentHTML('beforeend', `<div class="stamp" style="background:var(--white)">아쉬워요! ${s.wrongWait ? s.wrongWait + '초 뒤 다시' : '다시 도전'}</div>`);
@@ -567,6 +599,16 @@ function renderEnd() {
     extra = `<div class="pill ${a === b ? 'yellow' : 'green'}" style="font-size:20px">${a === b ? '비겼어요!' : (a > b ? na : nb) + ' 조끼 팀 승리!'}</div><div class="muted">${na} ${a}점 · ${nb} ${b}점</div>`;
   }
   const accuracy = mine.shots ? Math.round((mine.hits || 0) / mine.shots * 100) : null;
+  if (!showScore()) {
+    const f = Object.keys(mine.found || {}).length, t = s.treasureCount;
+    const pts = Object.keys(mine.found || {}).map(Number).sort((a, b) => (mine.found[a] || 0) - (mine.found[b] || 0)).map(pointOf).filter(Boolean);
+    $('#endBox').innerHTML = `<div class="display" style="font-size:24px">${esc((s.unitName || '').trim() || '보물 탐험')} 끝!</div>
+      <div class="display" style="font-size:44px">보물 ${f} / ${t}</div>
+      <div class="pill ${f >= t ? 'green' : 'yellow'}">${f >= t ? '모두 찾았어요! 정말 잘했어요' : '끝까지 찾느라 수고했어요'}</div>
+      ${pts.length ? `<div style="text-align:left; align-self:stretch"><b>오늘 모은 배움</b><ol style="margin:6px 0 0; padding-left:20px; line-height:1.7">${pts.map(p => `<li>${esc(p)}</li>`).join('')}</ol></div>` : ''}
+      <p class="muted" style="margin:0">선생님이 다시 준비하면 이 화면에서 바로 이어져요.</p>`;
+    return;
+  }
   $('#endBox').innerHTML = `<div class="display" style="font-size:24px">게임 끝!</div>${extra}
     <div class="display" style="font-size:54px">${mine.score || 0}점</div>
     <div class="pill dark">${num}번 · ${ps.length}명 중 ${rank}등</div>

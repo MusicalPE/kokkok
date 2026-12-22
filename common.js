@@ -71,6 +71,7 @@ export function defaultSettings() {
     kok: 10,                // 0 = 무제한
     recharges: 2,           // -1 = 무제한
     minutes: 5,             // 0 = 시간 제한 없음
+    unitName: '', praise: '', seqScore: false,
     tagMode: 'solo',        // duel | team | solo
     teamA: 'blue',
     teamB: 'orange',
