@@ -114,6 +114,15 @@
     </div>
   </div>
 
+  <div class="modal-bg hidden" id="chargeModal">
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="chargeTitle" style="align-items:center; text-align:center">
+      <h2 id="chargeTitle" style="margin:0">콕 충전소</h2>
+      <div id="chargeBig" style="width:min(420px, 60vh); max-width:100%"></div>
+      <p class="muted" style="margin:0">콕을 다 썼으면 카메라로 비추고 콕!</p>
+      <button class="btn" id="btnChargeClose">닫기</button>
+    </div>
+  </div>
+
   <div class="modal-bg hidden" id="newModal">
     <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="newModalTitle">
       <h2 id="newModalTitle" style="margin:0">새 방 만들기</h2>
@@ -212,7 +221,12 @@
 
     <!-- 인쇄 -->
     <div id="tPrint" class="tabpane hidden">
-      <div class="card" style="display:flex; flex-direction:column; gap:12px; max-width:640px">
+      <div class="card hidden" id="printCharge" style="display:flex; flex-direction:column; gap:12px; max-width:640px">
+        <h3>충전 QR</h3>
+        <p class="muted" style="margin:0">선생님 옆에 두는 코드예요. 콕을 다 쓴 학생이 와서 카메라로 비추고 콕 누르면 충전돼요. 충전 횟수는 설정에서 정한 만큼만 돼요. 어느 방에서나 같은 코드를 써요.</p>
+        <div class="row"><button class="btn yellow" id="btnPrintCharge">인쇄 화면 열기</button><button class="btn" id="btnShowCharge">화면에 크게 띄우기</button></div>
+      </div>
+      <div class="card" id="printTreasure" style="display:flex; flex-direction:column; gap:12px; max-width:640px">
         <h3>보물 코드 인쇄</h3>
         <p class="muted" style="margin:0">A4 한 장에 A6 보물 카드 4장이 들어가요. 교실 곳곳에 붙여 주세요. 코드에는 보물 번호만 들어 있어서, 문제를 바꿔도 같은 카드를 계속 쓸 수 있어요.</p>
         <button class="btn yellow" id="btnPrint">인쇄 화면 열기</button>

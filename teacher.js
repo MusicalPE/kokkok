@@ -1,5 +1,5 @@
 import * as db from './db.js';
-import { $, $$, esc, toast, list, roomCode, qrSvg, joinUrl, fmtTime, defaultSettings, VEST_COLORS, normAnswer } from './common.js';
+import { $, $$, esc, toast, list, roomCode, qrSvg, joinUrl, fmtTime, defaultSettings, STEP_M, QR_CHARGE, VEST_COLORS, normAnswer } from './common.js';
 import { CONN, IS_DEMO_FORCED, firebaseConfig, disconnect } from './config.js';
 
 let me = null;
@@ -151,7 +151,12 @@ function renderHeader() {
   $('#roomModePill').textContent = MODE_NAME[room.mode] || '';
   const isT = room.mode === 'treasure';
   $('#tabQuizBtn').classList.toggle('hidden', !isT);
-  $('#tabPrintBtn').classList.toggle('hidden', !isT);
+  const qrCharge = !isT && room.settings.rechargeBy !== 'teacher' && room.settings.kok > 0 && room.settings.recharges !== 0;
+  $('#tabPrintBtn').classList.toggle('hidden', !isT && !qrCharge);
+  $('#tabPrintBtn').textContent = isT ? '코드 인쇄' : '충전 QR';
+  $('#printTreasure').classList.toggle('hidden', !isT);
+  $('#printCharge').classList.toggle('hidden', isT);
+  if (!isT && !qrCharge && !$('#tPrint').classList.contains('hidden')) setTab('live');
 }
 
 function setTab(t) {
@@ -163,6 +168,9 @@ $$('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 $('#btnBack').onclick = () => openRooms();
 $('#btnCopy').onclick = async () => { try { await navigator.clipboard.writeText(joinUrl(code)); toast('주소를 복사했어요.'); } catch (e) { toast('복사하지 못했어요. 주소를 직접 골라 복사해 주세요.'); } };
 $('#btnPrint').onclick = () => window.open('print.html?r=' + code + '&n=' + room.settings.treasureCount, '_blank');
+$('#btnPrintCharge').onclick = () => window.open('print.html?charge=1', '_blank');
+$('#btnShowCharge').onclick = () => { $('#chargeBig').innerHTML = qrSvg(QR_CHARGE, 10, 2); $('#chargeModal').classList.remove('hidden'); };
+$('#btnChargeClose').onclick = () => $('#chargeModal').classList.add('hidden');
 $('#btnDeleteRoom').onclick = async () => {
   if (!confirm('이 방과 학생 기록을 모두 지울까요? 되돌릴 수 없어요.')) return;
   await db.remove('rooms/' + code);
@@ -206,12 +214,14 @@ function renderLive() {
     let status = '';
     if (isT) status = done ? '다 찾음' : (s.order === 'seq' ? `${found}/${total} · 다음 ${p.next || '-'}번` : `보물 ${found}/${total}`);
     else status = req ? '충전 요청!' : `남은 콕 ${s.kok ? (p.kok ?? s.kok) : '무제한'}`;
+    const walked = !isT && s.moveEvery ? (p.noSensor ? '걸음을 셀 수 없는 기기' : `약 ${Math.round((p.steps || 0) * STEP_M)}m · 이동 +${p.movePts || 0}점`) : '';
     const team = !isT && s.tagMode === 'team' && p.team ? `<span class="pill" style="background:${VEST_COLORS[s['team' + p.team]].css}; font-size:12px; padding:0 8px">${esc(VEST_COLORS[s['team' + p.team]].name)}</span>` : '';
     const pct = isT ? Math.round(found / total * 100) : 0;
     const left = p.recharge && p.recharge.left != null ? p.recharge.left : s.recharges;
     return `<div class="pcard ${req ? 'req' : ''} ${done ? 'done' : ''}">
       <div class="no"><span>${p.num}번</span><span style="font-size:17px">${learnMode ? (done ? '완주!' : `${found}/${total}`) : (p.score || 0) + '점'}</span></div>
       <div class="row" style="gap:6px; flex-wrap:wrap; font-size:13px; font-weight:700">${team}<span>${esc(status)}</span></div>
+      ${walked ? `<div class="muted" style="font-size:13px; font-weight:700">${esc(walked)}</div>` : ''}
       ${isT ? `<div class="bar"><div style="width:${pct}%; background:var(--green)"></div></div>` : ''}
       ${req ? `<button class="btn small orange" data-charge="${p.num}">충전 (${left < 0 ? '무제한' : left + '번 남음'})</button>` : ''}
       <button class="btn small" data-kick="${p.num}" title="번호 비우기" style="min-height:30px; font-size:12px">번호 비우기</button>
@@ -316,6 +326,9 @@ const SETTINGS_UI = {
     { k: 'teamB', label: '팀 B 조끼 색', type: 'select', opts: Object.entries(VEST_COLORS).map(([k, v]) => [k, v.name]) },
     { k: 'kok', label: '콕 수 (한 번 누르면 1콕)', type: 'select', opts: [[5, '5콕'], [10, '10콕'], [20, '20콕'], [30, '30콕'], [0, '무제한']] },
     { k: 'recharges', label: '충전 횟수 (선생님께 와서 충전)', type: 'select', opts: [[0, '충전 없음'], [1, '1번'], [2, '2번'], [3, '3번'], [-1, '무제한']] },
+    { k: 'rechargeBy', label: '충전 방법', type: 'select', opts: [['teacher', '선생님이 단추로 충전'], ['qr', '충전 QR을 찍어서 충전'], ['both', '둘 다 가능']] },
+    { k: 'moveEvery', label: '이동 점수 (걸음 수로 어림한 거리)', type: 'select', opts: [[0, '쓰지 않기'], [5, '5m마다 1점'], [10, '10m마다 1점'], [20, '20m마다 1점']] },
+    { k: 'moveMax', label: '이동 점수는 최대', type: 'select', opts: [[20, '20점까지'], [30, '30점까지'], [50, '50점까지'], [100, '100점까지'], [0, '제한 없음']] },
     { k: 'bonusMove', label: '움직이는 친구 맞히면 2배', type: 'check' },
     { k: 'bonusDist', label: '멀리 있는 친구 맞히면 보너스', type: 'check' },
     { k: 'noRepeat', label: '방금 맞힌 친구는 5초 쉬기', type: 'check' },
@@ -332,7 +345,7 @@ function renderSettings() {
     if (it.type === 'select') return `<label class="field">${it.label}<select class="inp" data-k="${it.k}">${it.opts.map(([ov, ol]) => `<option value="${ov}" ${String(ov) === String(v) ? 'selected' : ''}>${ol}</option>`).join('')}</select></label>`;
     if (it.type === 'text') return `<label class="field">${it.label}<input class="inp" type="text" data-k="${it.k}" maxlength="80" value="${esc(v || '')}" placeholder="${esc(it.ph || '')}"></label>`;
     return `<label class="field">${it.label}<input class="inp" type="number" data-k="${it.k}" min="${it.min}" max="${it.max}" value="${v}"></label>`;
-  }).join('')}</div>`).join('') + (room.mode === 'tag' ? `<div class="card" style="font-size:14px; line-height:1.6"><h3 style="margin-bottom:6px">점수 규칙</h3>화면에 친구(팀전은 상대 팀 조끼)가 보이면 과녁 동그라미가 떠요. 가운데 10점, 둘레 6점, 바깥 3점. 움직이는 친구는 2배, 멀리 있는 친구는 +2~4점. 콕을 다 쓰면 선생님께 와서 충전해요. 모두 콕과 충전을 다 쓰거나 시간이 끝나면 점수가 높은 쪽이 이겨요.</div>` : '');
+  }).join('')}</div>`).join('') + (room.mode === 'tag' ? `<div class="card" style="font-size:14px; line-height:1.6"><h3 style="margin-bottom:6px">점수 규칙</h3>화면에 친구(팀전은 상대 팀 조끼)가 보이면 과녁 동그라미가 떠요. 가운데 10점, 둘레 6점, 바깥 3점. 움직이는 친구는 2배, 멀리 있는 친구는 +2~4점. 콕을 다 쓰면 선생님께 와서 충전해요(충전 QR을 고르면 '충전 QR' 탭에서 인쇄하거나 화면에 띄워요). 이동 점수는 기기의 움직임 센서로 걸음을 세어 어림한 거리예요. 센서가 없는 기기(일부 노트북·태블릿)는 이동 점수가 쌓이지 않아요. 모두 콕과 충전을 다 쓰거나 시간이 끝나면 점수가 높은 쪽이 이겨요.</div>` : '');
 }
 
 $('#btnSaveSettings').onclick = async () => {

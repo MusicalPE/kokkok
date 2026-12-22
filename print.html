@@ -26,7 +26,7 @@
 <body>
 <div class="bar">
   <b style="font-family:'Jua',sans-serif; font-size:20px">콕콕! 보물 코드</b>
-  <label>보물 개수 <input id="n" type="number" min="1" max="40"></label>
+  <label><span id="nLabel">보물 개수</span> <input id="n" type="number" min="1" max="40"></label>
   <label>크기 <select id="per" style="font-size:16px; padding:6px; border:2.5px solid #15181C; border-radius:10px">
     <option value="1">크게 (A4 한 장에 1개)</option>
     <option value="2" selected>보통 (A4 한 장에 4개)</option>
@@ -39,29 +39,32 @@
 <div id="pages"></div>
 <script src="lib/qrcode.js"></script>
 <script type="module">
-  import { qrSvg, QR_PREFIX } from './common.js';
+  import { qrSvg, QR_PREFIX, QR_CHARGE } from './common.js';
   const q = new URLSearchParams(location.search);
   const nInp = document.getElementById('n');
-  nInp.value = Math.max(1, Math.min(40, Number(q.get('n')) || 10));
+  const charge = q.has('charge');
+  nInp.value = charge ? 1 : Math.max(1, Math.min(40, Number(q.get('n')) || 10));
+  if (charge) { document.title = '콕콕! 충전 QR 인쇄'; document.getElementById('nLabel').textContent = '장수'; }
   function render() {
     const n = Math.max(1, Math.min(40, Number(nInp.value) || 1));
     const cols = Number(document.getElementById('per').value) || 2, per = cols * cols;
     document.documentElement.style.setProperty('--cols', cols);
-    try { localStorage.setItem('kokkok-print-per', cols); } catch (e) {}
+    if (!charge) try { localStorage.setItem('kokkok-print-per', cols); } catch (e) {}
     let html = '';
     for (let p = 0; p < Math.ceil(n / per); p++) {
       html += '<div class="page">';
       for (let i = 1; i <= per; i++) {
         const k = p * per + i;
         if (k > n) { html += '<div></div>'; continue; }
-        html += `<div class="tcard"><img class="frame" src="assets/card-frame.jpg" alt=""><div class="tag">콕콕! 보물 코드</div><div class="qr">${qrSvg(QR_PREFIX + k, 8, 0)}</div><div class="no">보물 ${k}번</div></div>`;
+        html += `<div class="tcard"><img class="frame" src="assets/card-frame.jpg" alt=""><div class="tag">${charge ? '콕을 다 쓰면 여기로!' : '콕콕! 보물 코드'}</div><div class="qr">${qrSvg(charge ? QR_CHARGE : QR_PREFIX + k, 8, 0)}</div><div class="no">${charge ? '콕 충전소' : `보물 ${k}번`}</div></div>`;
       }
       html += '</div>';
     }
     document.getElementById('pages').innerHTML = html;
     document.querySelectorAll('.tcard').forEach(c => c.style.outlineStyle = document.getElementById('cut').checked ? 'dashed' : 'none');
   }
-  try { const v = localStorage.getItem('kokkok-print-per'); if (v) document.getElementById('per').value = v; } catch (e) {}
+  if (charge) document.getElementById('per').value = '1';
+  else try { const v = localStorage.getItem('kokkok-print-per'); if (v) document.getElementById('per').value = v; } catch (e) {}
   document.getElementById('per').onchange = render;
   nInp.oninput = render;
   document.getElementById('cut').onchange = render;

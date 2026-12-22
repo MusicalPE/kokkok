@@ -14,7 +14,7 @@ const DEFAULT_CONFIG = {
   appId: "1:1083139401660:web:b73efbd78a67484a61adb9"
 };
 
-export const APP_VERSION = "1.2.0";
+export const APP_VERSION = "1.3.0";
 const CONN_KEY = 'kokkok-conn';
 
 function b64e(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }

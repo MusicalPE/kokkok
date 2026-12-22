@@ -3,6 +3,8 @@ import { CONN, IS_DEMO_FORCED } from './config.js';
 
 export const GEMS = ['diamond', 'square', 'drop', 'heart', 'hexagon', 'round'];
 export const QR_PREFIX = 'KOKKOK:T:';
+export const QR_CHARGE = 'KOKKOK:CHARGE';   // 선생님 옆에 두는 충전 코드
+export const STEP_M = 0.55;                  // 초등학생 한 걸음 어림 길이(m)
 
 // 조끼 색 (팀전) — 이름, 화면 색, 색상각(hue)
 export const VEST_COLORS = {
@@ -79,6 +81,9 @@ export function defaultSettings() {
     bonusDist: true,
     noRepeat: true,
     stillPenalty: true,
+    rechargeBy: 'teacher',  // teacher | qr | both
+    moveEvery: 0,           // 이동 점수: 몇 m마다 1점 (0 = 끔)
+    moveMax: 30,            // 이동 점수 최대 (0 = 제한 없음)
     seats: 24
   };
 }

@@ -1,5 +1,5 @@
 import * as db from './db.js';
-import { $, $$, esc, toast, list, GEMS, QR_PREFIX, VEST_COLORS, normAnswer, fmtTime, defaultSettings } from './common.js';
+import { $, $$, esc, toast, list, GEMS, QR_PREFIX, QR_CHARGE, STEP_M, VEST_COLORS, normAnswer, fmtTime, defaultSettings } from './common.js';
 
 const MP_VER = '0.10.14';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
@@ -42,7 +42,10 @@ function onRoom() {
   }
   const st = room.status || 'lobby';
   if (st === 'lobby') { stopGame(); renderLobby(); }
-  else if (st === 'play') startGame();
+  else if (st === 'play') {
+    if (room.endsAt && room.endsAt <= Date.now()) { stopGame(); renderEnd(); } // 시간이 끝났는데 다시 시작하지 않게
+    else startGame();
+  }
   else if (st === 'pause') { pauseGame(); }
   else if (st === 'end') { stopGame(); renderEnd(); }
 }
@@ -73,6 +76,7 @@ function renderPick() {
 }
 $('#btnEnter').onclick = async () => {
   const s = S();
+  if (room.mode === 'tag') askMotion(); // 아이폰은 단추를 누를 때만 물어볼 수 있어요
   const needTeam = room.mode === 'tag' && s.tagMode === 'team';
   const ok = await db.claim(`rooms/${code}/players/${pickNum}`, { uid: me.uid, joinedAt: Date.now(), team: needTeam ? pickTeam : null }, cur => cur.uid === me.uid);
   if (!ok) { toast('앗, 친구가 먼저 골랐어요. 다른 번호를 골라 주세요.'); pickNum = null; renderPick(); return; }
@@ -95,7 +99,7 @@ function renderLobby() {
   $('#lobbyMode').textContent = isT ? (s.order === 'seq' ? '보물찾기 · 순서대로 찾기' : '보물찾기 · 자유 탐험') : '콕 대결 · ' + ({ team: '팀전', duel: '1대1', solo: '개인전' })[s.tagMode];
   $('#lobbyHelp').innerHTML = isT
     ? (s.order === 'seq' ? '정해진 순서대로 보물 코드를 찾아요.<br>문제를 맞히면 다음 보물이 있는 곳의 힌트가 나와요.' : '교실 곳곳에 숨은 보물 코드를 찾아 카메라로 비춰요.<br>상자가 열리면 문제를 맞혀 보석을 모아요.')
-    : `화면 속 ${s.tagMode === 'team' ? '상대 팀 조끼' : '친구'}에 동그라미가 뜨면 콕 눌러요.<br>가운데일수록 점수가 높아요. 콕 ${s.kok ? s.kok + '번' : '무제한'}${s.kok && s.recharges ? ', 다 쓰면 선생님께 충전' : ''}.`;
+    : `화면 속 ${s.tagMode === 'team' ? '상대 팀 조끼에' : '친구에게'} 동그라미가 뜨면 콕 눌러요.<br>가운데일수록 점수가 높아요. 콕 ${s.kok ? s.kok + '번' : '무제한'}${s.kok && s.recharges ? (s.rechargeBy === 'qr' ? ', 다 쓰면 충전 QR을 찍어 충전' : ', 다 쓰면 선생님께 충전') : ''}.${s.moveEvery ? `<br>걸어서 약 ${s.moveEvery}m 갈 때마다 1점! 뛰지 말고 앞을 보며 걸어요.` : ''}`;
 }
 $('#btnLeave').onclick = async () => { await db.remove(`rooms/${code}/players/${num}`); num = null; localStorage.removeItem('kokkok-me'); if (offMe) offMe(); renderPick(); };
 $('#btnPrep').onclick = async () => {
@@ -145,7 +149,9 @@ async function startGame() {
 }
 function pauseGame() { show('sPlay'); camMsg('선생님이 잠깐 멈췄어요'); }
 function stopGame() {
-  playing = false;
+  if (playing) flushSteps(true);
+  playing = false; chargeSeen = 0;
+  clearInterval(chargeId); clearInterval(stepId); $('#foundChip').classList.add('hidden');
   cancelAnimationFrame(loopId); clearInterval(scanId); clearInterval(timeId);
   closeQuiz(true);
 }
@@ -237,7 +243,7 @@ function renderFound() {
   if (detected && $('#sQuiz').classList.contains('hidden')) { chip.textContent = `보물 ${detected}번 발견! 콕 눌러 열기`; chip.classList.remove('hidden'); }
   else chip.classList.add('hidden');
 }
-$('#foundChip').onclick = () => { if (detected) tryOpen(detected); };
+$('#foundChip').onclick = () => { if (room.mode === 'tag') { selfCharge(); return; } if (detected) tryOpen(detected); };
 $('#cam').addEventListener('click', e => {
   if (room && room.mode === 'treasure' && detected && e.target.id !== 'foundChip') tryOpen(detected);
 });
@@ -373,6 +379,7 @@ async function startTag() {
   $('#hintTop').textContent = S().tagMode === 'team' ? '상대 팀 조끼에 뜬 동그라미를 콕!' : '친구에게 뜬 동그라미를 콕!';
   renderKok();
   watchMotion();
+  startSteps(); startChargeScan();
   if (db.DEMO && !navigator.mediaDevices) return;
   await loadDetector();
   cancelAnimationFrame(loopId);
@@ -505,16 +512,57 @@ function renderKok() {
   if (empty) {
     if (rl === 0) { btn.disabled = true; btn.innerHTML = '콕을<br>다 썼어요'; }
     else if (player && player.recharge && player.recharge.requested) { btn.disabled = true; btn.innerHTML = '선생님께<br>가는 중…'; }
+    else if (s.rechargeBy === 'qr') { btn.disabled = true; btn.innerHTML = '충전 QR을<br>찍어요'; }
     else { btn.disabled = false; btn.innerHTML = '선생님께<br>충전 받기'; }
   }
 }
 $('#btnRecharge').onclick = async () => { await db.update(`rooms/${code}/players/${num}`, { 'recharge/requested': true, 'recharge/left': rechargesLeft() }); toast('선생님께 가서 충전을 받아요!'); };
 
+// 충전 QR: 콕을 다 썼을 때만 찾아요
+let chargeId = null, chargeSeen = 0, charging = false;
+function canSelfCharge() { const s = S(); return room.mode === 'tag' && room.status === 'play' && s.rechargeBy !== 'teacher' && s.kok > 0 && kokLeft() <= 0 && rechargesLeft() !== 0; }
+function startChargeScan() {
+  const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+  clearInterval(chargeId);
+  if (S().rechargeBy === 'teacher') return;
+  chargeId = setInterval(() => {
+    const want = canSelfCharge();
+    $('#guideRing').classList.toggle('hidden', !want);
+    if (want) {
+      $('#hintTop').textContent = '충전 QR을 노란 동그라미 안에 맞춰요';
+      const v = $('#video');
+      if (v.videoWidth) {
+        const vw = v.videoWidth, vh = v.videoHeight, side = Math.min(vw, vh) * 0.8, sz = 520;
+        cv.width = sz; cv.height = sz;
+        ctx.drawImage(v, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, sz, sz);
+        const r = window.jsQR(ctx.getImageData(0, 0, sz, sz).data, sz, sz, { inversionAttempts: 'dontInvert' });
+        if (r && r.data === QR_CHARGE) chargeSeen = Date.now();
+      }
+    } else $('#hintTop').textContent = S().tagMode === 'team' ? '상대 팀 조끼에 뜬 동그라미를 콕!' : '친구에게 뜬 동그라미를 콕!';
+    const on = want && chargeReady();
+    if (on) $('#foundChip').textContent = '충전소 발견! 콕 눌러 충전';
+    $('#foundChip').classList.toggle('hidden', !on);
+  }, 250);
+}
+function chargeReady() { return Date.now() - chargeSeen < 1800; }
+async function selfCharge() {
+  if (charging || !canSelfCharge() || !chargeReady()) return;
+  charging = true;
+  const left = rechargesLeft();
+  try {
+    await db.update(`rooms/${code}/players/${num}`, { kok: S().kok, recharge: { left: left < 0 ? -1 : left - 1, requested: false } });
+    chargeSeen = 0; lastShot = Date.now(); $('#foundChip').classList.add('hidden');
+    toast('충전 완료! 다시 콕콕!');
+  } catch (e) { toast('충전하지 못했어요. 다시 콕 눌러 주세요.'); }
+  charging = false;
+}
+
 $('#cam').addEventListener('pointerdown', e => {
+  if (room && canSelfCharge() && chargeReady()) { if (e.target.id !== 'foundChip') selfCharge(); return; }
   if (!room || room.mode !== 'tag' || room.status !== 'play') return;
   const s = S();
   if (Date.now() - lastShot < 1000) return;
-  if (s.kok && kokLeft() <= 0) { toast('콕을 다 썼어요. 선생님께 충전을 받아요'); return; }
+  if (s.kok && kokLeft() <= 0) { toast(rechargesLeft() === 0 ? '콕과 충전을 모두 썼어요' : s.rechargeBy === 'qr' ? '콕을 다 썼어요. 충전 QR을 찍으러 가요' : '콕을 다 썼어요. 선생님께 충전을 받아요'); return; }
   lastShot = Date.now();
   const m = coverMap();
   const px = e.clientX - m.box.left, py = e.clientY - m.box.top;
@@ -567,6 +615,7 @@ function watchMotion() {
     const a = e.accelerationIncludingGravity || e.acceleration; if (!a || a.x == null) return;
     motionOk = true;
     const mag = Math.hypot(a.x, a.y, a.z);
+    if (playing && room && room.mode === 'tag' && room.status === 'play' && S().moveEvery) steps += countStep(mag, performance.now());
     accHist.push(mag); if (accHist.length > 30) accHist.shift();
     const mean = accHist.reduce((x, y) => x + y, 0) / accHist.length;
     const sd = Math.sqrt(accHist.reduce((x, y) => x + (y - mean) * (y - mean), 0) / accHist.length);
@@ -580,6 +629,60 @@ function watchMotion() {
     if (t > 8000) { w.textContent = t > 15000 ? '제자리라 점수 절반! 자리를 옮겨요' : `같은 자리 ${Math.floor(t / 1000)}초째! 자리를 옮겨요`; w.classList.remove('hidden'); }
     else w.classList.add('hidden');
   }, 500);
+}
+// 이동 점수: 걸을 때 생기는 규칙적인 흔들림으로 걸음을 세고, 걸음 수로 거리를 어림해요.
+// 4걸음 넘게 이어질 때만 세서, 잠깐 흔들거나 손을 움직인 것은 빼요.
+let steps = 0, stepsSent = 0, movePtsSent = 0, stepId = null, flushing = false;
+const sd = { mean: null, sm: null, t: 0, armed: true, last: 0, run: 0, cross: 0, fast: 0 };
+function countStep(mag, t) {
+  if (sd.mean == null) { sd.mean = sd.sm = mag; sd.t = t; return 0; }
+  const dt = Math.min(200, Math.max(1, t - sd.t)); sd.t = t;
+  sd.mean += (mag - sd.mean) * (1 - Math.exp(-dt / 1000));
+  sd.sm += (mag - sd.sm) * (1 - Math.exp(-dt / 70));
+  const d = sd.sm - sd.mean;
+  if (d < 0) { sd.armed = true; return 0; }
+  if (!sd.armed || d < 0.7) return 0;
+  sd.armed = false;
+  sd.fast = t - sd.cross < 280 ? sd.fast + 1 : 0; sd.cross = t;
+  if (sd.fast >= 3) { sd.run = 0; sd.last = t; return 0; } // 제자리에서 빠르게 흔드는 것은 걸음이 아니에요
+  const gap = t - sd.last;
+  if (gap < 280) return 0;
+  sd.last = t;
+  sd.run = gap > 1300 ? 1 : sd.run + 1;
+  return sd.run < 4 ? 0 : sd.run === 4 ? 4 : 1;
+}
+function movePtsOf(n) { const s = S(); if (!s.moveEvery) return 0; const p = Math.floor(n * STEP_M / s.moveEvery); return s.moveMax ? Math.min(s.moveMax, p) : p; }
+function startSteps() {
+  const p = (room.players || {})[num] || {};
+  steps = stepsSent = p.steps || 0; movePtsSent = p.movePts || 0; sd.run = 0;
+  clearInterval(stepId);
+  $('#walkTxt').classList.toggle('hidden', !S().moveEvery);
+  if (!S().moveEvery) return;
+  const began = Date.now(); let told = false;
+  renderWalk(false);
+  stepId = setInterval(() => {
+    const none = !motionOk && Date.now() - began > 6000;
+    if (none && !told) { told = true; db.update(`rooms/${code}/players/${num}`, { noSensor: true }); }
+    if (motionOk && told) { told = false; db.update(`rooms/${code}/players/${num}`, { noSensor: null }); }
+    renderWalk(none);
+    flushSteps(false);
+  }, 1000);
+}
+function renderWalk(none) {
+  $('#walkTxt').textContent = none ? '이 기기는 걸음을 셀 수 없어요' : `약 ${Math.round(steps * STEP_M)}m 이동 · +${movePtsOf(steps)}점`;
+}
+// 점수가 오를 때나 20걸음마다만 저장해서 통신을 아껴요
+async function flushSteps(force) {
+  if (flushing || !num || !code || !room || room.mode !== 'tag' || !S().moveEvery || room.status === 'lobby') return;
+  const n = steps, p = Math.max(movePtsSent, movePtsOf(n)), gain = p - movePtsSent;
+  if (n === stepsSent || (!force && !gain && n - stepsSent < 20)) return;
+  flushing = true;
+  const path = `rooms/${code}/players/${num}`;
+  const before = [stepsSent, movePtsSent];
+  stepsSent = n; movePtsSent = p;
+  try { await db.update(path, { steps: n, movePts: p }); if (gain) await db.add(path + '/score', gain); }
+  catch (e) { [stepsSent, movePtsSent] = before; }
+  flushing = false;
 }
 function stillFor() { return motionOk ? Date.now() - lastMoveAt : 0; }
 
@@ -613,6 +716,7 @@ function renderEnd() {
     <div class="display" style="font-size:54px">${mine.score || 0}점</div>
     <div class="pill dark">${num}번 · ${ps.length}명 중 ${rank}등</div>
     ${room.mode === 'treasure' ? `<div>찾은 보물 ${Object.keys(mine.found || {}).length}개</div>` : accuracy != null ? `<div>정확도 ${accuracy}% (${mine.hits || 0} / ${mine.shots}콕)</div>` : ''}
+    ${room.mode === 'tag' && s.moveEvery && mine.steps ? `<div>약 ${Math.round(mine.steps * STEP_M)}m 이동 · 이동 점수 ${mine.movePts || 0}점</div>` : ''}
     <p class="muted" style="margin:0">선생님이 다시 준비하면 이 화면에서 바로 이어져요.</p>`;
 }
 
@@ -623,7 +727,9 @@ function demoTools() {
     box.innerHTML = `<b>시험판</b><span>카메라 대신 보물 번호로 찍기</span><div class="row" style="gap:4px"><input id="dN" type="number" min="1" value="1" style="width:56px"><button id="dGo">찍기</button></div>`;
     $('#dGo').onclick = e => { e.stopPropagation(); detected = Number($('#dN').value); detectedAt = Date.now(); renderFound(); };
   } else {
-    box.innerHTML = `<b>시험판</b><button id="dPerson">가짜 친구 세우기</button><button id="dMove">가짜 친구 움직이기</button>`;
+    box.innerHTML = `<b>시험판</b><button id="dPerson">가짜 친구 세우기</button><button id="dMove">가짜 친구 움직이기</button>${S().moveEvery ? '<button id="dWalk">20걸음 걷기</button>' : ''}${S().rechargeBy !== 'teacher' ? '<button id="dCharge">충전 QR 비추기</button>' : ''}`;
+    if ($('#dWalk')) $('#dWalk').onclick = e => { e.stopPropagation(); motionOk = true; lastMoveAt = Date.now(); steps += 20; };
+    if ($('#dCharge')) $('#dCharge').onclick = e => { e.stopPropagation(); if (canSelfCharge()) chargeSeen = Date.now() + 2000; else toast('콕을 다 쓰면 충전할 수 있어요'); };
     $('#dPerson').onclick = e => { e.stopPropagation(); fakeTrack(false); };
     $('#dMove').onclick = e => { e.stopPropagation(); fakeTrack(true); };
   }
