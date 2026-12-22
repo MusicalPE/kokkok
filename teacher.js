@@ -1,5 +1,6 @@
 import * as db from './db.js';
 import { $, $$, esc, toast, list, roomCode, qrSvg, joinUrl, fmtTime, defaultSettings, VEST_COLORS } from './common.js';
+import { CONN, IS_DEMO_FORCED, firebaseConfig, disconnect } from './config.js';
 
 let me = null;
 let code = null;
@@ -14,11 +15,24 @@ function show(id) { ['vLogin', 'vRooms', 'vRoom'].forEach(v => $('#' + v).classL
 
 async function boot() {
   $('#demoBanner').classList.toggle('hidden', !db.DEMO);
+  renderConn();
   me = await db.currentUser();
   if (!me || me.anon) { show('vLogin'); renderUser(); return; }
   renderUser();
   const want = new URLSearchParams(location.search).get('r');
   if (want) openRoom(want); else openRooms();
+}
+
+function renderConn() {
+  const box = $('#connBox'); if (!box) return;
+  if (CONN) {
+    box.innerHTML = `<p class="muted" style="margin:0; font-size:14px">연결된 파이어베이스: <b>${esc(firebaseConfig.projectId)}</b> · <a href="#" id="lnkDisc">연결 끊기</a></p>`;
+    $('#lnkDisc').onclick = e => { e.preventDefault(); if (confirm('이 기기에서 연결을 끊을까요? 기록은 지워지지 않아요.')) { disconnect(); location.href = 'teacher.html'; } };
+  } else if (IS_DEMO_FORCED) {
+    box.innerHTML = `<a class="btn small" href="teacher.html">시험판 나가기</a>`;
+  } else {
+    box.innerHTML = `<a class="btn orange" href="setup.html" style="text-decoration:none">다른 학교 선생님이신가요? 우리 반 콕콕! 만들기</a><a href="teacher.html?demo=1" style="font-size:14px; font-weight:700; color:var(--ink)">먼저 시험판으로 둘러보기</a>`;
+  }
 }
 
 function renderUser() {
@@ -58,7 +72,13 @@ $('#btnCreate').onclick = async () => {
   for (let i = 0; i < 20; i++) { const t = roomCode(); if (!(await db.get('rooms/' + t + '/owner'))) { c = t; break; } }
   if (!c) { toast('방 번호를 만들지 못했어요. 다시 눌러 주세요.'); return; }
   const now = Date.now();
-  await db.set('rooms/' + c, { owner: me.uid, title, mode, status: 'lobby', createdAt: now, settings: defaultSettings() });
+  try {
+    await db.set('rooms/' + c, { owner: me.uid, title, mode, status: 'lobby', createdAt: now, settings: defaultSettings() });
+  } catch (e) {
+    console.warn(e);
+    toast(CONN ? '방을 만들지 못했어요. 설치 도우미 3단계 규칙에 적은 이메일로 로그인했는지 확인해 주세요.' : '이 주소는 만든 사람 전용이에요. 첫 화면의 \'우리 반 콕콕! 만들기\'로 선생님 파이어베이스를 연결해 주세요.', 5000);
+    return;
+  }
   await db.set('userRooms/' + me.uid + '/' + c, { title, mode, createdAt: now });
   $('#newTitle').value = '';
   openRoom(c);

@@ -1,9 +1,10 @@
-{
+// 콕콕! 실시간 데이터베이스 규칙 (선생님 이메일 __EMAIL__ 자리에 넣어 씀)
+export const RTDB_RULES = `{
   "rules": {
     "rooms": {
       "$code": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.provider != 'anonymous' && (!data.exists() ? newData.child('owner').val() === auth.uid : data.child('owner').val() === auth.uid)",
+        ".write": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === '__EMAIL__' && (!data.exists() ? newData.child('owner').val() === auth.uid : data.child('owner').val() === auth.uid)",
         ".validate": "$code.matches(/^[0-9]{4}$/)",
         "players": {
           "$num": {
@@ -13,7 +14,7 @@
         },
         "stats": {
           "$n": {
-            ".write": "auth != null && data.parent().parent().child('owner').exists()"
+            ".write": "auth != null && root.child('rooms').child($code).child('owner').exists()"
           }
         }
       }
@@ -31,4 +32,4 @@
       }
     }
   }
-}
+}`;

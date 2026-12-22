@@ -28,7 +28,7 @@ async function enterRoom(c, savedNum) {
   const r = await db.get('rooms/' + c);
   if (!r || !r.owner) { show('sJoin'); toast('그런 방이 없어요. 번호를 확인해 주세요.'); return; }
   code = c;
-  history.replaceState(null, '', '?r=' + c);
+  { const q = new URLSearchParams(location.search); q.set('r', c); history.replaceState(null, '', '?' + q.toString()); }
   if (offRoom) offRoom();
   offRoom = db.watch('rooms/' + c, v => { if (!v) { toast('방이 닫혔어요.'); location.href = 'index.html'; return; } room = v; room.settings = Object.assign(defaultSettings(), room.settings || {}); onRoom(); });
   // 저장된 번호가 아직 내 것이면 바로 이어서

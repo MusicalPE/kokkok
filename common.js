@@ -1,3 +1,4 @@
+import { CONN, IS_DEMO_FORCED } from './config.js';
 // 콕콕! 공통 도우미
 
 export const GEMS = ['diamond', 'square', 'drop', 'heart', 'hexagon', 'round'];
@@ -45,7 +46,7 @@ export function qrSvg(text, cell, margin) {
 
 export function joinUrl(code) {
   const u = new URL('index.html', location.href);
-  u.search = '?r=' + code;
+  u.search = '?r=' + code + (IS_DEMO_FORCED ? '&demo=1' : CONN ? '&c=' + CONN : '');
   return u.toString();
 }
 
