@@ -1,5 +1,5 @@
 import * as db from './db.js';
-import { $, $$, esc, toast, list, roomCode, qrSvg, joinUrl, fmtTime, defaultSettings, VEST_COLORS } from './common.js';
+import { $, $$, esc, toast, list, roomCode, qrSvg, joinUrl, fmtTime, defaultSettings, VEST_COLORS, normAnswer } from './common.js';
 import { CONN, IS_DEMO_FORCED, firebaseConfig, disconnect } from './config.js';
 
 let me = null;
@@ -82,7 +82,7 @@ $$('.tm-opt').forEach(b => b.onclick = () => pickTm(b.dataset.tm));
 $$('.mode-opt').forEach(b => b.onclick = () => pickMode(b.dataset.mode));
 $('#btnNewCancel').onclick = closeNewModal;
 $('#newModal').addEventListener('click', e => { if (e.target.id === 'newModal') closeNewModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNewModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeNewModal(); $('#pasteModal').classList.add('hidden'); } });
 $('#newTitle').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnCreate').click(); });
 
 function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), ms))]); }
@@ -429,6 +429,107 @@ $('#btnSaveQuiz').onclick = async () => {
   if (err) { toast(err, 3500); return; }
   await db.set('rooms/' + code + '/treasures', tr);
   toast('문제를 저장했어요.');
+};
+
+// ---------- 엑셀에서 붙여 넣기 ----------
+function parseTsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  const t = String(text || '').replace(/\r\n?/g, '\n');
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) {
+      if (ch === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += ch;
+    } else if (ch === '"' && cell === '') q = true;
+    else if (ch === '\t') { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(c => c.trim())).filter(r => r.some(c => c));
+}
+function kindOf(raw, choices, ans) {
+  const k = raw.replace(/\s/g, '').toLowerCase();
+  if (/^(4지|4지선다|사지선다|객관식|선다|choice|보기)/.test(k)) return 'choice';
+  if (/^(ox|o\/x|o·x|오엑스|참거짓)/.test(k)) return 'ox';
+  if (/^(단답|단답형|주관식|short|서술)/.test(k)) return 'short';
+  if (choices.some(Boolean)) return 'choice';
+  if (/^[ox○×xX]$/i.test(ans)) return 'ox';
+  return 'short';
+}
+function oxOf(a) {
+  const v = a.replace(/\s/g, '').toUpperCase();
+  if (/^(O|○|◯|맞다|맞음|참|TRUE|예)$/.test(v)) return 'O';
+  if (/^(X|×|✕|틀리다|틀림|거짓|FALSE|아니오)$/.test(v)) return 'X';
+  return null;
+}
+function parsePasted(text) {
+  const rows = parseTsv(text);
+  const out = {}, errs = [];
+  rows.forEach((r, i) => {
+    const n = parseInt(String(r[0]).replace(/[^0-9]/g, ''), 10);
+    if (!n) { if (i > 0 || !/보물|번호/.test(r[0])) errs.push(`${i + 1}째 줄: 보물 번호가 없어서 건너뛰었어요.`); return; }
+    if (n > 40) { errs.push(`${i + 1}째 줄: 보물 번호는 40까지예요.`); return; }
+    const [, kind = '', q = '', c1 = '', c2 = '', c3 = '', c4 = '', ans = '', hint = ''] = r;
+    const t = out[n] || (out[n] = { questions: [], hint: '' });
+    if (hint) t.hint = hint;
+    if (!q) { if (!hint) errs.push(`${i + 1}째 줄: 문제가 비어 있어요.`); return; }
+    const choices = [c1, c2, c3, c4];
+    const type = kindOf(kind, choices, ans);
+    let answer = ans;
+    if (type === 'choice') {
+      const num = parseInt(ans, 10);
+      if (num >= 1 && num <= 4 && choices[num - 1]) answer = String(num);
+      else { const k = choices.findIndex(c => c && normAnswer(c) === normAnswer(ans)); if (k < 0) { errs.push(`${i + 1}째 줄 (보물 ${n}번): 정답을 보기 번호 1~4로 적어 주세요.`); return; } answer = String(k + 1); }
+      if (choices.filter(Boolean).length < 2) { errs.push(`${i + 1}째 줄 (보물 ${n}번): 보기를 2개 이상 적어 주세요.`); return; }
+    } else if (type === 'ox') {
+      answer = oxOf(ans); if (!answer) { errs.push(`${i + 1}째 줄 (보물 ${n}번): O/X 문제의 정답은 O 또는 X로 적어 주세요.`); return; }
+    } else if (!ans) { errs.push(`${i + 1}째 줄 (보물 ${n}번): 정답이 비어 있어요.`); return; }
+    t.questions.push({ type, q, choices: type === 'choice' ? choices : null, answer });
+  });
+  return { data: out, errs };
+}
+const KIND_NAME = { choice: '4지선다', ox: 'O/X', short: '단답' };
+let pasted = null;
+function refreshPaste() {
+  const { data, errs } = parsePasted($('#pasteText').value);
+  const ns = Object.keys(data).map(Number).sort((a, b) => a - b);
+  const qn = ns.reduce((a, n) => a + data[n].questions.length, 0);
+  pasted = qn || ns.some(n => data[n].hint) ? data : null;
+  let h = '';
+  if (ns.length) {
+    h += `<b style="color:var(--ink)">문제 ${qn}개 · 보물 ${ns.length}곳</b><ul style="margin:6px 0; padding-left:18px">`;
+    for (const n of ns) h += `<li>보물 ${n}번: ${data[n].questions.map(q => `${esc(q.q)} <span style="opacity:.7">(${KIND_NAME[q.type]} · 정답 ${esc(q.answer)})</span>`).join(' / ') || '(문제 없음)'}${data[n].hint ? ` — 힌트: ${esc(data[n].hint)}` : ''}</li>`;
+    h += '</ul>';
+  }
+  if (errs.length) h += `<div style="color:#c0392b; font-weight:700">${errs.map(esc).join('<br>')}</div>`;
+  $('#pastePreview').innerHTML = h;
+  $('#btnPasteApply').disabled = !pasted;
+}
+$('#btnPaste').onclick = () => { $('#pasteText').value = ''; refreshPaste(); $('#pasteModal').classList.remove('hidden'); setTimeout(() => $('#pasteText').focus(), 50); };
+$('#pasteText').addEventListener('input', refreshPaste);
+$('#btnPasteCancel').onclick = () => $('#pasteModal').classList.add('hidden');
+$('#pasteModal').addEventListener('click', e => { if (e.target.id === 'pasteModal') $('#pasteModal').classList.add('hidden'); });
+$('#btnPasteApply').onclick = async () => {
+  if (!pasted) return;
+  const how = ($$('input[name=pasteHow]').find(r => r.checked) || {}).value;
+  const cur = how === 'replace' ? {} : readQuizFromDom();
+  for (const [n, t] of Object.entries(pasted)) {
+    const c = cur[n] || { questions: [], hint: '' };
+    c.questions = list(c.questions).concat(t.questions);
+    if (t.hint) c.hint = t.hint;
+    cur[n] = c;
+  }
+  const maxN = Math.max(...Object.keys(cur).map(Number), 0);
+  try {
+    if (maxN > room.settings.treasureCount) await db.update('rooms/' + code + '/settings', { treasureCount: maxN });
+    await db.set('rooms/' + code + '/treasures', cur);
+  } catch (e) { toast('저장하지 못했어요: ' + (e.message || e), 4000); return; }
+  room.treasures = cur;
+  if (maxN > room.settings.treasureCount) room.settings.treasureCount = maxN;
+  renderQuiz(cur);
+  $('#pasteModal').classList.add('hidden');
+  toast(`문제를 넣고 저장했어요.${maxN > 0 ? ` (보물 ${maxN}번까지)` : ''}`, 3000);
 };
 
 async function loadSets() {
