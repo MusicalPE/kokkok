@@ -7,7 +7,7 @@
 const DEFAULT_CONFIG = {
   apiKey: "AIzaSyCxkIWMub5lctc0oiCBIXknx_Lj_LrnZMs",
   authDomain: "kokkok-pe.firebaseapp.com",
-  databaseURL: "",
+  databaseURL: "https://kokkok-pe-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "kokkok-pe",
   storageBucket: "kokkok-pe.firebasestorage.app",
   messagingSenderId: "1083139401660",
