@@ -17,6 +17,14 @@ async function boot() {
   $('#demoBanner').classList.toggle('hidden', !db.DEMO);
   renderConn();
   me = await db.currentUser();
+  // 시험판은 로그인 없이 바로 '시험 선생님'으로 들어가요.
+  if (db.DEMO && (!me || me.anon)) me = await db.signInTeacher();
+  if (db.DEMO && !$('#demoReset')) {
+    const a = document.createElement('a'); a.href = '#'; a.id = 'demoReset'; a.textContent = ' 시험 자료 처음으로';
+    a.style.cssText = 'font-weight:700; color:inherit; margin-left:6px';
+    a.onclick = e => { e.preventDefault(); if (confirm('시험판 자료를 처음 상태로 돌릴까요?')) { db.resetDemo(); location.href = 'teacher.html?demo=1'; } };
+    $('#demoBanner').appendChild(a);
+  }
   if (!me || me.anon) { show('vLogin'); renderUser(); return; }
   renderUser();
   const want = new URLSearchParams(location.search).get('r');
@@ -51,7 +59,7 @@ $('#btnLogin').onclick = async () => {
 let offRooms = null;
 function openRooms() {
   stopRoom();
-  history.replaceState(null, '', 'teacher.html');
+  history.replaceState(null, '', IS_DEMO_FORCED ? 'teacher.html?demo=1' : 'teacher.html');
   show('vRooms');
   if (offRooms) offRooms();
   offRooms = db.watch('userRooms/' + me.uid, v => {
@@ -120,7 +128,7 @@ async function openRoom(c) {
   const owner = await db.get('rooms/' + c + '/owner');
   if (owner !== me.uid) { toast('내 방이 아니에요.'); openRooms(); return; }
   code = c;
-  history.replaceState(null, '', 'teacher.html?r=' + c);
+  history.replaceState(null, '', 'teacher.html?r=' + c + (IS_DEMO_FORCED ? '&demo=1' : ''));
   show('vRoom');
   $('#roomCodePill').textContent = '방 ' + c;
   const url = joinUrl(c);

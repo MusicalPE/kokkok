@@ -1,6 +1,7 @@
 // 콕콕! 저장 도우미
 // 파이어베이스(실시간 데이터베이스)와 시험판(브라우저 저장소)을 같은 방식으로 쓰게 해 준다.
 import { firebaseConfig } from './config.js';
+import { demoSeed } from './demo-seed.js';
 
 const FB_VER = '10.12.2';
 export const DEMO = !firebaseConfig.apiKey;
@@ -30,7 +31,14 @@ function clean(v) {
 const DEMO_KEY = 'kokkok-demo-db';
 const chan = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('kokkok-demo') : null;
 const demoWatchers = new Set();
-function demoLoad() { try { return JSON.parse(localStorage.getItem(DEMO_KEY) || '{}') || {}; } catch (e) { return {}; } }
+// 처음 열면 지어낸 방과 문제를 채워 두어요.
+function demoLoad() {
+  let raw = null;
+  try { raw = localStorage.getItem(DEMO_KEY); } catch (e) { raw = null; }
+  if (!raw) { const t = demoSeed(); try { localStorage.setItem(DEMO_KEY, JSON.stringify(t)); } catch (e) {} return t; }
+  try { return JSON.parse(raw) || {}; } catch (e) { return {}; }
+}
+export function resetDemo() { try { localStorage.setItem(DEMO_KEY, JSON.stringify(demoSeed())); } catch (e) {} demoNotify(); }
 function demoSave(tree) { try { localStorage.setItem(DEMO_KEY, JSON.stringify(tree)); } catch (e) {} }
 function demoNotify() { demoWatchers.forEach(w => w()); if (chan) chan.postMessage('changed'); }
 if (chan) chan.onmessage = () => demoWatchers.forEach(w => w());
