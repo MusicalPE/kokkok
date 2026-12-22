@@ -65,24 +65,31 @@ function openRooms() {
   });
 }
 
+function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), ms))]); }
+function dbErrorMsg(e) {
+  const m = String(e && (e.code || e.message) || e);
+  if (/TIMEOUT/.test(m)) return '데이터베이스에 연결하지 못했어요. 실시간 데이터베이스를 만들었는지, 위치가 미국(us-central1)인지 확인해 주세요. 다른 위치라면 데이터 탭 맨 위 주소가 필요해요.';
+  if (/permission|PERMISSION_DENIED/i.test(m)) return CONN ? '방을 만들 권한이 없어요. 설치 도우미 3단계 규칙에 적은 이메일로 로그인했는지, 규칙을 게시했는지 확인해 주세요.' : '방을 만들 권한이 없어요. 이 주소는 만든 사람 전용이에요. 다른 선생님은 첫 화면의 \'우리 반 콕콕! 만들기\'로 연결해 주세요.';
+  return '방을 만들지 못했어요: ' + m;
+}
 $('#btnCreate').onclick = async () => {
+  const btn = $('#btnCreate');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try { await createRoom(); } catch (e) { console.warn(e); toast(dbErrorMsg(e), 7000); } finally { btn.disabled = false; }
+};
+async function createRoom() {
   const title = $('#newTitle').value.trim() || '콕콕! 방';
   const mode = $('#newMode').value;
   let c = null;
-  for (let i = 0; i < 20; i++) { const t = roomCode(); if (!(await db.get('rooms/' + t + '/owner'))) { c = t; break; } }
+  for (let i = 0; i < 20; i++) { const t = roomCode(); if (!(await withTimeout(db.get('rooms/' + t + '/owner'), 8000))) { c = t; break; } }
   if (!c) { toast('방 번호를 만들지 못했어요. 다시 눌러 주세요.'); return; }
   const now = Date.now();
-  try {
-    await db.set('rooms/' + c, { owner: me.uid, title, mode, status: 'lobby', createdAt: now, settings: defaultSettings() });
-  } catch (e) {
-    console.warn(e);
-    toast(CONN ? '방을 만들지 못했어요. 설치 도우미 3단계 규칙에 적은 이메일로 로그인했는지 확인해 주세요.' : '이 주소는 만든 사람 전용이에요. 첫 화면의 \'우리 반 콕콕! 만들기\'로 선생님 파이어베이스를 연결해 주세요.', 5000);
-    return;
-  }
-  await db.set('userRooms/' + me.uid + '/' + c, { title, mode, createdAt: now });
+  await withTimeout(db.set('rooms/' + c, { owner: me.uid, title, mode, status: 'lobby', createdAt: now, settings: defaultSettings() }), 8000);
+  await withTimeout(db.set('userRooms/' + me.uid + '/' + c, { title, mode, createdAt: now }), 8000);
   $('#newTitle').value = '';
   openRoom(c);
-};
+}
 
 // ---------- 방 ----------
 function stopRoom() { if (offRoom) offRoom(); offRoom = null; clearInterval(tick); tick = null; }
